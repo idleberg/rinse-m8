@@ -21,7 +21,7 @@
 	import { theme } from '#lib/theme.svelte';
 	import { toast } from '#lib/toast.svelte';
 	import { updates } from '#lib/updates.svelte';
-	import { goto } from '$app/navigation';
+	import { afterNavigate, beforeNavigate, goto } from '$app/navigation';
 	import { page } from '$app/state';
 
 	let { children } = $props();
@@ -32,8 +32,11 @@
 	/** Settings swap light and dark, to stand apart from the other pages. */
 	const inverted = $derived(pathname === '/settings');
 
-	/** The update banner's height, 0 without one, so the nav and error banner stick below it */
-	let bannerHeight = $state(0);
+	/** The page scrolls inside <main>, between the bars, rather than the window */
+	let main: HTMLElement;
+
+	/** Each page's scroll position as it was left, by URL */
+	const scrolled = new Map<string, number>();
 
 	const tabs = [
 		['/', 'My Shows'],
@@ -99,6 +102,19 @@
 	// The tray menu's Settings item, which has already shown the window
 	listen('open-settings', () => goto('/settings')).catch(errors.report);
 
+	// SvelteKit only scrolls the window, so <main> is scrolled here: a new page starts at the top, and Back or Forward
+	// returns to where the page was left.
+	// ponytail: kept by URL, not by history entry, so a URL that's in the history twice shares one position
+	beforeNavigate(({ from }) => {
+		if (from) {
+			scrolled.set(from.url.href, main.scrollTop);
+		}
+	});
+
+	afterNavigate(({ to, type }) => {
+		main.scrollTop = (type === 'popstate' && to && scrolled.get(to.url.href)) || 0;
+	});
+
 	// The Dock badge counts Latest without seen episodes; undefined clears it.
 	// ponytail: the clock isn't reactive, so an episode that becomes old under the "Seen after" setting stays counted
 	// until the episodes, seen list or settings next change; add a timer if that lag shows
@@ -126,12 +142,10 @@
 	}}
 />
 
-<div class="update" bind:offsetHeight={bannerHeight}>
-	<UpdateBanner />
-</div>
+<UpdateBanner />
 
 <!-- Inverted with Settings, so the whole bar flips and the active tab still meets the inverted page without a seam -->
-<nav class="tab-bar" class:inverted style:top="{bannerHeight}px">
+<nav class="tab-bar" class:inverted>
 	{#each tabs as [path, label] (path)}
 		<!-- Favs is a heart, labelled for screen readers and on hover -->
 		<button type="button" class="tab"
@@ -151,18 +165,19 @@
 	{/each}
 </nav>
 
-<main class:inverted style:--banner-height="{bannerHeight}px">
-	{#if errors.message}
-		<p class="error-banner" role="alert">
-			{errors.message}
-			<button type="button" class="icon" aria-label="Dismiss" title="Dismiss" onclick={errors.clear}>
-				<svg viewBox="0 0 16 16" data-icon="close" aria-hidden="true">
-					<path d="M4 4l8 8M12 4l-8 8" />
-				</svg>
-			</button>
-		</p>
-	{/if}
+<!-- Inverted with Settings, so its red follows the page's appearance -->
+{#if errors.message}
+	<p class="error-banner" class:inverted role="alert">
+		{errors.message}
+		<button type="button" class="icon" aria-label="Dismiss" title="Dismiss" onclick={errors.clear}>
+			<svg viewBox="0 0 16 16" data-icon="close" aria-hidden="true">
+				<path d="M4 4l8 8M12 4l-8 8" />
+			</svg>
+		</button>
+	</p>
+{/if}
 
+<main class:inverted bind:this={main}>
 	{@render children()}
 </main>
 
@@ -191,24 +206,14 @@
 {/if}
 
 <style>
-	/* Pinned to the top of the window, with the nav below it. Above the page's raised focused buttons, and level with the
-	   window frame, which comes later and so still draws its top line over the banner. */
-	.update {
-		position: sticky;
-		top: 0;
-		z-index: 2;
-	}
-
-	/* Pinned to the top of the window, or below the update banner, while the page scrolls under it */
 	nav {
-		position: sticky;
-		top: 0;
 		/* Above the window frame, so a focused tab can cover the top line. The nav draws that line itself instead. */
+		position: relative;
 		z-index: 3;
 		box-sizing: border-box;
 		display: flex;
 		gap: 1px;
-		/* As tall as the player bar, lines included */
+		/* As tall as the player bar, the nav's own lines included */
 		height: 40px;
 		border-block: 1px solid var(--ink);
 		/* TESTING: reversed tab colours. The bar and idle tabs are ink; active or hovered tabs are paper. */
@@ -265,21 +270,23 @@
 		box-shadow: inset -2px 0 var(--focus);
 	}
 
+	/* The only part that scrolls. It takes the height the bars leave, however many of them show, so its scrollbar runs
+	   from the bars above to the bars below. */
 	main {
+		flex: 1;
+		overflow: auto;
 		padding: 1rem;
 	}
 
-	/* Fills the window below the nav, so the swapped background doesn't stop short */
+	/* A column, so the Settings footer's auto margin can push it to the bottom */
 	main.inverted {
 		display: flex;
 		flex-direction: column;
-		flex: 1;
 	}
 
+	/* For the toast, which sits just above */
 	.bars {
-		position: sticky;
-		bottom: 0;
-		margin-top: auto;
+		position: relative;
 	}
 
 	/* Centred just above the bars, in the page's colours reversed. Scoped, so it beats .inverted's own colours. */
@@ -307,18 +314,12 @@
 		color: var(--ink);
 	}
 
-	/* Sticks below the update banner and the nav, which is 40px tall. Above the page's raised focused buttons, below the
-	   nav. */
 	.error-banner {
-		position: sticky;
-		top: calc(var(--banner-height) + 40px);
-		z-index: 2;
 		display: flex;
 		gap: 1rem;
 		align-items: center;
 		justify-content: space-between;
-		/* Cancels main's padding, so the banner meets the window edges and the nav */
-		margin: -1rem -1rem 1rem;
+		margin: 0;
 		padding: 0.5rem 1rem;
 		/* Redefined, so hovered buttons invert to white on red */
 		--ink: white;

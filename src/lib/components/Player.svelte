@@ -29,9 +29,15 @@
 {/if}
 
 <style>
+	/* As tall as the tab bar. No line of its own, since its fill sets it off from the page. A column rather than a grid,
+	   whose track would grow to the title's full width and overflow a narrow window. */
 	footer {
-		border-top: 1px solid currentColor;
-		padding: 0.5rem 1rem;
+		box-sizing: border-box;
+		display: flex;
+		flex-direction: column;
+		justify-content: center;
+		height: 40px;
+		padding: 0 1rem;
 		background: var(--paper);
 	}
 </style>

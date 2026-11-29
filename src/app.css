@@ -53,21 +53,17 @@
 	}
 }
 
+/* Exactly the window's height: the bars above and below stay put, and only <main> between them scrolls */
 body {
 	display: flex;
 	flex-direction: column;
-	min-height: 100vh;
+	height: 100vh;
 	margin: 0;
 	background: var(--paper);
 	color: var(--ink);
 	font:
 		14px / 1.5 ui-monospace,
 		monospace;
-}
-
-/* The page stays put behind a modal dialog */
-html:has(dialog:modal) {
-	overflow: hidden;
 }
 
 /* Window frame, fixed so it stays put while the page scrolls */

@@ -33,9 +33,10 @@
 	}
 </script>
 
-<!-- A fixed flyout would drift from its trigger as the page scrolls -->
+<!-- A fixed flyout would drift from its trigger as the page scrolls. Captured, since scroll events from <main> don't
+     bubble up to the window. -->
 <svelte:window
-	onscroll={() => {
+	onscrollcapture={() => {
 		if (open) {
 			menu.hidePopover();
 		}
