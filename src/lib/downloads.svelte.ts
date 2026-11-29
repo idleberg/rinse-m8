@@ -1,10 +1,11 @@
 import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import { confirm } from './confirm.svelte';
-import type { DownloadQueue, Episode } from './episodes';
+import { available, type DownloadQueue, type Episode } from './episodes';
 import { episodes } from './episodes.svelte';
 import { errors } from './errors.svelte';
 import { settings } from './settings.svelte';
+import { toast } from './toast.svelte';
 
 /** Navigation, which the root layout supplies so the module needn't import SvelteKit and stays testable. */
 interface Hooks {
@@ -49,6 +50,28 @@ class Downloads {
 			if (failed) {
 				this.#hooks.openQueue();
 			}
+		} catch (e) {
+			errors.report(e);
+		}
+	}
+
+	/** Queues each episode whose mp3 isn't missing, asking for a download folder first if none is set, and toasts how
+	 * many of them were. Ones already downloaded or queued are skipped by the backend but still count. */
+	async downloadAll(list: Episode[]) {
+		errors.clear();
+
+		try {
+			if (!(await settings.ensureFolder())) {
+				return;
+			}
+
+			const queueable = list.filter(available);
+
+			for (const episode of queueable) {
+				await invoke('download', { episode });
+			}
+
+			toast.show(`${queueable.length} out of ${list.length} episodes queued for download`);
 		} catch (e) {
 			errors.report(e);
 		}

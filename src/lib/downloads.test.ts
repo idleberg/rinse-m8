@@ -85,6 +85,20 @@ it('queues the episode once a folder is set', async () => {
 	expect(calls).toContainEqual(['download', { episode }]);
 });
 
+it('queues all episodes but missing ones, and toasts how many', async () => {
+	const { toast } = await import('./toast.svelte');
+	const found = { id: 'b', mp3: 'b.mp3', mp3Found: true } as Episode;
+	const missing = { id: 'c', mp3: 'c.mp3', mp3Found: false } as Episode;
+	const none = { id: 'd', mp3: null, mp3Found: null } as Episode;
+
+	await downloads.downloadAll([found, missing, none]);
+	expect(calls.filter(([command]) => command === 'download')).toEqual([
+		['download', { episode: found }],
+	]);
+	expect(toast.message).toBe('1 out of 3 episodes queued for download');
+	toast.hide();
+});
+
 it('loads the queue and follows its updates', async () => {
 	expect(downloads.queue).toEqual(loaded);
 

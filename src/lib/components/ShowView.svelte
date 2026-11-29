@@ -4,6 +4,7 @@
 	import EpisodeTable from '#lib/components/EpisodeTable.svelte';
 	import Recommendations from '#lib/components/Recommendations.svelte';
 	import SubscribeButton from '#lib/components/SubscribeButton.svelte';
+	import { downloads } from '#lib/downloads.svelte';
 	import { paragraphs, passesCheckboxes, type Show, type ShowDetails, truncate } from '#lib/episodes';
 	import { episodes } from '#lib/episodes.svelte';
 	import { goto } from '$app/navigation';
@@ -156,6 +157,7 @@
 
 {#if visibleEpisodes.length}
 	<EpisodeTable episodes={visibleEpisodes} linkShows={false} subscribable />
+	<button type="button" class="download-all" onclick={() => downloads.downloadAll(visibleEpisodes)}>Download all</button>
 {:else if episodes.loading || refreshing}
 	<p class="empty" role="status">Loading episodes…</p>
 {:else}
@@ -201,6 +203,11 @@
 	.empty {
 		text-transform: var(--case);
 		color: var(--muted);
+	}
+
+	/* Spaced like the show sections' Show all button */
+	.download-all {
+		margin-top: 0.5rem;
 	}
 
 	.description {
