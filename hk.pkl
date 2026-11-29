@@ -24,6 +24,10 @@ local linters = new Mapping<String, Step> {
     exclusive = true
     check = "mise run check"
   }
+  ["tauri-versions"] {
+    glob = List("package.json", "bun.lock", "src-tauri/Cargo.lock")
+    check = "mise run check:tauri"
+  }
 }
 
 hooks {

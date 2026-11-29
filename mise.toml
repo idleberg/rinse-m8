@@ -48,7 +48,7 @@ run = "cargo run --example seed_last_aired"
 
 [tasks.checks]
 description = "Run all checks"
-depends = ["biome", "check", "test", "format:check", "lint"]
+depends = ["biome", "check", "check:tauri", "test", "format:check", "lint"]
 
 [tasks.biome]
 description = "Lint and check formatting of the frontend with Biome"
@@ -57,6 +57,10 @@ run = "biome ci ."
 [tasks.check]
 description = "Typecheck the Svelte frontend"
 run = "bun run check"
+
+[tasks."check:tauri"]
+description = "Check that Tauri's npm packages and crates are on the same major.minor"
+run = "bun scripts/check-tauri-versions.ts"
 
 [tasks.test]
 description = "Run the frontend unit tests"
