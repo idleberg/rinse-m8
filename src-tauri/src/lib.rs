@@ -215,7 +215,7 @@ fn download(app: tauri::AppHandle, episode: rinse::Episode) -> Result<(), String
     let settings = load_settings(&app, serde_json::Map::new())?;
 
     if settings.downloaded_file(&episode).is_some() {
-        update_downloads(&app, |queue| queue.downloaded.insert(episode.id));
+        update_downloads(&app, |queue| queue.mark_downloaded(episode.id));
 
         return Ok(());
     }
@@ -393,7 +393,7 @@ fn cancel_download(app: tauri::AppHandle) {
 #[tauri::command]
 fn unmark_downloaded(app: tauri::AppHandle, id: String) -> Result<(), String> {
     update_downloads(&app, |queue| {
-        queue.downloaded.remove(&id);
+        queue.downloaded.retain(|d| *d != id);
 
         save_downloads(&app, queue)
     })

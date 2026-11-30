@@ -309,16 +309,15 @@ pub fn new_episodes(
         .collect()
 }
 
-/// The `downloaded` episodes found in `cache`, newest first. Ids the cache lacks are left out.
-pub fn previous_downloads(downloaded: &BTreeSet<String>, cache: Vec<Episode>) -> Vec<Episode> {
-    let mut episodes: Vec<_> = cache
-        .into_iter()
-        .filter(|e| downloaded.contains(&e.id))
-        .collect();
+/// The `downloaded` episodes found in `cache`, most recently downloaded first. Ids the cache lacks are left out.
+pub fn previous_downloads(downloaded: &[String], cache: Vec<Episode>) -> Vec<Episode> {
+    let mut cache: BTreeMap<_, _> = cache.into_iter().map(|e| (e.id.clone(), e)).collect();
 
-    episodes.sort_by(|a, b| (&b.date, &b.time).cmp(&(&a.date, &a.time)));
-
-    episodes
+    downloaded
+        .iter()
+        .rev()
+        .filter_map(|id| cache.remove(id))
+        .collect()
 }
 
 /// The episodes waiting to be downloaded, worked strictly one at a time in arrival order.
@@ -333,9 +332,10 @@ pub struct DownloadQueue {
     /// `failed` of queues saved before it is ignored.
     #[serde(default)]
     pub failures: Vec<Download>,
-    /// Ids of every episode the app has finished downloading; defaults for queues saved before it existed.
+    /// Ids of every episode the app has finished downloading, oldest first; defaults for queues saved before it existed.
+    /// Queues saved while it was a set have it in id order instead, the closest to download order they can give.
     #[serde(default)]
-    pub downloaded: BTreeSet<String>,
+    pub downloaded: Vec<String>,
 }
 
 /// A queued episode and the folder it was queued with, which later folder changes don't move.
@@ -456,10 +456,16 @@ impl DownloadQueue {
         };
 
         if succeeded {
-            self.downloaded.insert(current.episode.id);
+            self.mark_downloaded(current.episode.id);
         } else {
             self.failures.push(current);
         }
+    }
+
+    /// Records the episode as downloaded just now, moving it to the end if it was already recorded.
+    pub fn mark_downloaded(&mut self, id: String) {
+        self.downloaded.retain(|d| *d != id);
+        self.downloaded.push(id);
     }
 }
 
@@ -2300,18 +2306,27 @@ mod tests {
     }
 
     #[test]
-    fn previous_downloads_lists_cached_downloads_newest_first() {
-        let downloaded = BTreeSet::from(["2241796".into(), "2315290".into(), "missing".into()]);
-        let mut cache = show_fixture();
+    fn previous_downloads_lists_cached_downloads_most_recently_downloaded_first() {
+        // 2315290 aired later, but was downloaded first
+        let downloaded = ["2315290".into(), "missing".into(), "2241796".into()];
 
-        cache.reverse();
-
-        let ids: Vec<_> = previous_downloads(&downloaded, cache)
+        let ids: Vec<_> = previous_downloads(&downloaded, show_fixture())
             .into_iter()
             .map(|e| e.id)
             .collect();
 
-        assert_eq!(ids, ["2315290", "2241796"]);
+        assert_eq!(ids, ["2241796", "2315290"]);
+    }
+
+    #[test]
+    fn downloading_again_makes_an_episode_the_latest_download() {
+        let mut queue = DownloadQueue::default();
+
+        queue.mark_downloaded("2315290".into());
+        queue.mark_downloaded("2241796".into());
+        queue.mark_downloaded("2315290".into());
+
+        assert_eq!(queue.downloaded, ["2241796", "2315290"]);
     }
 
     #[test]
@@ -2582,7 +2597,7 @@ mod tests {
         queue.next();
         queue.finish(false);
 
-        assert_eq!(queue.downloaded, BTreeSet::from(["2315290".to_string()]));
+        assert_eq!(queue.downloaded, ["2315290"]);
     }
 
     #[test]
@@ -2705,7 +2720,7 @@ mod tests {
 
         assert_eq!(ids(&queue.waiting), ["2315290"]);
         assert!(queue.failures.is_empty());
-        assert_eq!(queue.downloaded, BTreeSet::from(["2319625".to_string()]));
+        assert_eq!(queue.downloaded, ["2319625"]);
     }
 
     #[test]
