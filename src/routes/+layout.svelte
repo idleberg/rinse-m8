@@ -152,7 +152,7 @@
 			aria-current={pathname === path ? 'page' : undefined}
 			aria-label={path === '/favs' ? label : undefined}
 			title={path === '/favs' ? label : undefined}
-			onclick={() => pathname !== path && goto(path)}
+			onclick={() => pathname !== path && goto(path, { reset: false })}
 		>
 			{#if path === '/favs'}
 				<svg viewBox="0 0 16 16" data-icon="heart" aria-hidden="true">
