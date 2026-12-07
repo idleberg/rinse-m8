@@ -333,8 +333,10 @@
 		margin: 0;
 	}
 
+	/* Selectable, so the path can be copied */
 	code {
 		overflow-wrap: anywhere;
+		-webkit-user-select: text;
 	}
 
 	/* Mirrors the nav at the bottom of the view, which is a flex column. The negative margins span the padding of <main>. */

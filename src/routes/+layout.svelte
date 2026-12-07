@@ -321,6 +321,8 @@
 		justify-content: space-between;
 		margin: 0;
 		padding: 0.5rem 1rem;
+		/* Selectable, so an error can be copied into a bug report */
+		-webkit-user-select: text;
 		/* Redefined, so hovered buttons invert to white on red */
 		--ink: white;
 		--paper: var(--accent);

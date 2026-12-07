@@ -236,6 +236,8 @@
 
 	.clip {
 		overflow: hidden;
+		/* The show's own text, selectable to copy */
+		-webkit-user-select: text;
 	}
 
 	section p {
