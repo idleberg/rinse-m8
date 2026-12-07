@@ -5,8 +5,17 @@
 	import Recommendations from '#lib/components/Recommendations.svelte';
 	import SubscribeButton from '#lib/components/SubscribeButton.svelte';
 	import { downloads } from '#lib/downloads.svelte';
-	import { paragraphs, passesCheckboxes, type Show, type ShowDetails, truncate } from '#lib/episodes';
+	import {
+		defaultSort,
+		paragraphs,
+		passesCheckboxes,
+		type Show,
+		type ShowDetails,
+		sortEpisodes,
+		truncate,
+	} from '#lib/episodes';
 	import { episodes } from '#lib/episodes.svelte';
+	import { player } from '#lib/player.svelte';
 	import { goto } from '$app/navigation';
 
 	let {
@@ -157,7 +166,10 @@
 
 {#if visibleEpisodes.length}
 	<EpisodeTable episodes={visibleEpisodes} linkShows={false} subscribable />
-	<button type="button" class="download-all" onclick={() => downloads.downloadAll(visibleEpisodes)}>Download all</button>
+	<div class="buttons">
+		<button type="button" onclick={() => player.playAll(sortEpisodes(visibleEpisodes, defaultSort))}>Play all</button>
+		<button type="button" onclick={() => downloads.downloadAll(visibleEpisodes)}>Download all</button>
+	</div>
 {:else if episodes.loading || refreshing}
 	<p class="empty" role="status">Loading episodes…</p>
 {:else}
@@ -206,7 +218,7 @@
 	}
 
 	/* Spaced like the show sections' Show all button */
-	.download-all {
+	.buttons {
 		margin-top: 0.5rem;
 	}
 

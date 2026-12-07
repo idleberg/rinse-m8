@@ -505,6 +505,103 @@ describe('PLAY while another episode plays', () => {
 	});
 });
 
+describe('Play all', () => {
+	const d = episode('d');
+
+	beforeEach(async () => {
+		player.playQueue = [d];
+		await player.play(a);
+		player.paused = false;
+	});
+
+	afterEach(() => {
+		settings.stored.playBehaviour = 'ask';
+	});
+
+	it('plays the first and puts the rest ahead of the queue, in order, once PLAY is chosen', async () => {
+		const asked = player.playAll([b, c, a]);
+
+		confirmation.answer('primary');
+		await asked;
+
+		expect(player.episode?.id).toBe('b');
+		expect(player.playQueue.map((e) => e.id)).toEqual(['c', 'a', 'd']);
+	});
+
+	it('asks even when the first episode is the one playing', async () => {
+		const asked = player.playAll([a, b]);
+
+		expect(confirmation.question?.secondaryAction).toBe('Queue');
+
+		confirmation.answer('secondary');
+		await asked;
+
+		expect(player.playQueue.map((e) => e.id)).toEqual(['d', 'a', 'b']);
+	});
+
+	it('adds the playable ones to the end of the queue, in order, once QUEUE is chosen', async () => {
+		const asked = player.playAll([b, { ...episode('none'), mp3: null }, c]);
+
+		confirmation.answer('secondary');
+		await asked;
+
+		expect(player.episode?.id).toBe('a');
+		expect(player.paused).toBe(false);
+		expect(player.playQueue.map((e) => e.id)).toEqual(['d', 'b', 'c']);
+	});
+
+	it('asks once even when nothing is playing, and changes nothing when dismissed', async () => {
+		player.paused = true;
+
+		const asked = player.playAll([b, c]);
+
+		expect(confirmation.question?.message).toBe('Play or queue 2 episodes?');
+
+		confirmation.answer();
+		await asked;
+
+		expect(confirmation.question).toBeNull();
+		expect(player.episode?.id).toBe('a');
+		expect(player.playQueue.map((e) => e.id)).toEqual(['d']);
+	});
+
+	it('follows Always play and Always queue without asking', async () => {
+		settings.stored.playBehaviour = 'queue';
+		await player.playAll([b]);
+
+		expect(confirmation.question).toBeNull();
+		expect(player.playQueue.map((e) => e.id)).toEqual(['d', 'b']);
+
+		settings.stored.playBehaviour = 'play';
+		await player.playAll([c]);
+
+		expect(confirmation.question).toBeNull();
+		expect(player.episode?.id).toBe('c');
+	});
+
+	it('leaves out episodes without a playable mp3', async () => {
+		const noMp3 = { ...episode('none'), mp3: null };
+		const missing = { ...episode('missing'), mp3Found: false };
+		const asked = player.playAll([noMp3, b, missing, c]);
+
+		expect(confirmation.question?.message).toBe("You're already playing an episode.");
+
+		confirmation.answer('primary');
+		await asked;
+
+		expect(player.episode?.id).toBe('b');
+		expect(player.playQueue.map((e) => e.id)).toEqual(['c', 'd']);
+	});
+
+	it("doesn't ask when no episode has a playable mp3", async () => {
+		await player.playAll([{ ...episode('none'), mp3: null }]);
+
+		expect(confirmation.question).toBeNull();
+		expect(player.episode?.id).toBe('a');
+		expect(player.playQueue.map((e) => e.id)).toEqual(['d']);
+	});
+});
+
 describe('counting plays', () => {
 	/** Ten minutes long, so a play counts after one minute heard. */
 	let audio: HTMLAudioElement;

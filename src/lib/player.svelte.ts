@@ -3,7 +3,7 @@ import { listen } from '@tauri-apps/api/event';
 import { load, type Store } from '@tauri-apps/plugin-store';
 import { tick, untrack } from 'svelte';
 import { choose, confirm } from './confirm.svelte';
-import { type DownloadQueue, type Episode, moveItem, weeksAgo } from './episodes';
+import { available, type DownloadQueue, type Episode, moveItem, weeksAgo } from './episodes';
 import { episodes } from './episodes.svelte';
 import { errors } from './errors.svelte';
 import {
@@ -148,33 +148,46 @@ class Player {
 	/** PLAY on an episode row. While another episode plays, it plays, queues or asks, as the Play behaviour setting
 	 * says. Otherwise it just plays. A share link has no row to click, so with `alwaysAsk` it asks even when idle. */
 	playOrQueue = async (chosen: Episode, alwaysAsk = false) => {
-		const idle = this.playing === null;
-
-		if (
-			chosen.id === this.playing ||
-			(idle && !(alwaysAsk && settings.stored.playBehaviour === 'ask'))
-		) {
+		if (chosen.id === this.playing) {
 			return this.play(chosen);
 		}
 
-		let behaviour = settings.stored.playBehaviour;
+		const behaviour = await this.#playOrQueue(alwaysAsk, chosen.showTitle);
 
-		if (behaviour === 'ask') {
-			const choice = await choose({
-				title: 'Play',
-				message: idle ? `Play or queue ${chosen.showTitle}?` : "You're already playing an episode.",
-				primaryAction: 'Play',
-				secondaryAction: 'Queue',
-			});
+		if (behaviour) {
+			return behaviour === 'play' ? this.play(chosen) : this.enqueue(chosen);
+		}
+	};
 
-			if (!choice) {
-				return;
-			}
+	/** Play all under an episode table. Asks once for all of `list`, as PLAY does from a share link. Play plays the first
+	 * and puts the rest ahead of the play queue, in order. Queue adds them all to its end. Episodes without a playable
+	 * mp3 are left out. */
+	playAll = async (list: Episode[]) => {
+		const playable = list.filter(available);
+		const [first, ...rest] = playable;
 
-			behaviour = choice === 'primary' ? 'play' : 'queue';
+		if (!first) {
+			return;
 		}
 
-		return behaviour === 'play' ? this.play(chosen) : this.enqueue(chosen);
+		const subject = rest.length > 0 ? `${playable.length} episodes` : first.showTitle;
+		const behaviour = await this.#playOrQueue(true, subject);
+
+		if (behaviour === 'queue') {
+			return this.enqueue(...playable);
+		}
+
+		if (behaviour === 'play') {
+			try {
+				await this.#ready;
+				this.playQueue.unshift(...rest);
+				this.#persistQueue();
+			} catch (e) {
+				errors.report(e);
+			}
+
+			return this.play(first);
+		}
 	};
 
 	/** Resumes the current episode, if one is loaded. */
@@ -183,10 +196,10 @@ class Player {
 	pause = () => this.audio?.pause();
 
 	/** Waits for the stored queue, so loading it can't drop the new episode. */
-	enqueue = async (added: Episode) => {
+	enqueue = async (...added: Episode[]) => {
 		try {
 			await this.#ready;
-			this.playQueue.push(added);
+			this.playQueue.push(...added);
 			this.#persistQueue();
 		} catch (e) {
 			errors.report(e);
@@ -549,6 +562,34 @@ class Player {
 				invoke('set_tray_playing', { playing: this.playing !== null }).catch(errors.report);
 			});
 		});
+	}
+
+	/** Whether to play or queue `subject`, null once the dialog is dismissed. While an episode plays, the Play behaviour
+	 * setting decides, asking when it's Always ask. Otherwise it plays, unless `alwaysAsk` and Always ask are both set. */
+	async #playOrQueue(alwaysAsk: boolean, subject: string) {
+		const idle = this.playing === null;
+		const behaviour = settings.stored.playBehaviour;
+
+		if (idle && !(alwaysAsk && behaviour === 'ask')) {
+			return 'play';
+		}
+
+		if (behaviour !== 'ask') {
+			return behaviour;
+		}
+
+		const choice = await choose({
+			title: 'Play',
+			message: idle ? `Play or queue ${subject}?` : "You're already playing an episode.",
+			primaryAction: 'Play',
+			secondaryAction: 'Queue',
+		});
+
+		if (!choice) {
+			return null;
+		}
+
+		return choice === 'primary' ? 'play' : 'queue';
 	}
 
 	/** Going back doesn't add the current episode to the history. */
