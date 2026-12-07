@@ -33,6 +33,9 @@
 	const checkboxes = $state({ mp3Only: true, hideRebroadcasts: false });
 	let search = $state('');
 
+	/** The table's, so Play all goes in the order shown. */
+	let sort = $state(defaultSort);
+
 	const visibleEpisodes = $derived.by(() => {
 		const query = search.trim().toLowerCase();
 
@@ -165,9 +168,9 @@
 />
 
 {#if visibleEpisodes.length}
-	<EpisodeTable episodes={visibleEpisodes} linkShows={false} subscribable />
+	<EpisodeTable episodes={visibleEpisodes} linkShows={false} subscribable bind:sort />
 	<div class="buttons">
-		<button type="button" onclick={() => player.playAll(sortEpisodes(visibleEpisodes, defaultSort))}>Play all</button>
+		<button type="button" onclick={() => player.playAll(sortEpisodes(visibleEpisodes, sort))}>Play all</button>
 		<button type="button" onclick={() => downloads.downloadAll(visibleEpisodes)}>Download all</button>
 	</div>
 {:else if episodes.loading || refreshing}

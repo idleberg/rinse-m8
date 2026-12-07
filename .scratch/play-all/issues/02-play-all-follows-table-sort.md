@@ -6,6 +6,6 @@
 
 **Status:** ready-for-agent
 
-- [ ] With the table re-sorted, Play all plays or queues the top row first
-- [ ] The rest follow in the order shown, for both Play and Queue
-- [ ] Other episode tables (Latest, Favs, Downloads, Player history) sort as before
+- [x] With the table re-sorted, Play all plays or queues the top row first
+- [x] The rest follow in the order shown, for both Play and Queue
+- [x] Other episode tables (Latest, Favs, Downloads, Player history) sort as before

@@ -14,6 +14,7 @@
 		type Episode,
 		formatDate,
 		mostPlayed,
+		type Sort,
 		type SortColumn,
 		showOf,
 		sortEpisodes,
@@ -32,6 +33,7 @@
 		linkShows = true,
 		markable = false,
 		plays,
+		sort = $bindable(untrack(() => (plays ? mostPlayed : defaultSort))),
 		subscribable = false,
 	}: {
 		episodes: Episode[];
@@ -50,6 +52,8 @@
 		/** How often each episode has been played, by episode id. When given, the table has a Plays column and starts out
 		 * sorted by it. */
 		plays?: Record<string, number>;
+		/** The column and direction the rows are sorted by. Bind it to follow the order the table shows. */
+		sort?: Sort;
 		/** Adds "Subscribe" to each row's flyout. */
 		subscribable?: boolean;
 	} = $props();
@@ -62,7 +66,6 @@
 		...(plays ? [['plays', 'Plays'] as [SortColumn, string]] : []),
 	]);
 
-	let sort = $state(untrack(() => (plays ? mostPlayed : defaultSort)));
 	const direction = $derived(sort.ascending ? 'ascending' : 'descending');
 
 	const rows = $derived(sortEpisodes(episodes, sort, plays).slice(0, limit));
