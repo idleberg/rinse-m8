@@ -34,6 +34,12 @@ static OPENED_LINK: Mutex<Option<(String, String)>> = Mutex::new(None);
 /// Stops the pending Last.fm connect.
 static LASTFM_CANCEL: Mutex<Option<tokio::sync::oneshot::Sender<()>>> = Mutex::new(None);
 
+/// Whether a love has failed for lack of Last.fm Pro since launch.
+static LOVE_NEEDS_PRO: AtomicBool = AtomicBool::new(false);
+
+/// Whether a similar-artists lookup has failed for lack of Last.fm Pro since launch, so no more are sent.
+static SIMILAR_NEEDS_PRO: AtomicBool = AtomicBool::new(false);
+
 /// The download queue and the signals that wake its worker and stop its running download.
 struct Downloads {
     queue: Mutex<rinse::DownloadQueue>,
@@ -631,6 +637,12 @@ async fn love(app: tauri::AppHandle, episode: rinse::Episode) -> Result<(), Stri
 
     let result = lastfm::love(&session, &lastfm::track(&episode)).await;
 
+    // The frontend shows the error in the banner, once per launch, since every later love fails the same way
+    if result == Err(lastfm::Failure::ProRequired) && !LOVE_NEEDS_PRO.swap(true, Ordering::Relaxed)
+    {
+        return Err("Loving on Last.fm needs Last.fm Pro on the account that owns this build’s API key. The episode is still loved in the app.".into());
+    }
+
     lastfm_outcome(&app, "love", result)
 }
 
@@ -651,7 +663,7 @@ async fn get_recommended_shows(
 }
 
 /// The artists Last.fm finds similar to `artist`, cached for 30 days, unknown artists included.
-/// None while disconnected or when the lookup fails, which is only logged.
+/// None while disconnected or when the lookup fails, which is only logged. After one needs Last.fm Pro, only the cache answers.
 async fn similar_artists(
     app: &tauri::AppHandle,
     artist: &str,
@@ -679,10 +691,18 @@ async fn similar_artists(
         return Ok(Some(cached.artists));
     }
 
+    if SIMILAR_NEEDS_PRO.load(Ordering::Relaxed) {
+        return Ok(None);
+    }
+
     let artists = match lastfm::similar(artist).await {
         Ok(artists) => artists,
         Err(e) => {
-            eprintln!("Last.fm similar artists for {artist} failed: {e}");
+            if e == lastfm::Failure::ProRequired {
+                SIMILAR_NEEDS_PRO.store(true, Ordering::Relaxed);
+            }
+
+            eprintln!("Last.fm similar artists for {artist} failed: {e:?}");
 
             return Ok(None);
         }
@@ -715,8 +735,8 @@ fn lastfm_outcome(
             app.emit("lastfm-disconnected", ())
                 .map_err(|e| e.to_string())
         }
-        Err(lastfm::Failure::Other(e)) => {
-            eprintln!("Last.fm {what} failed: {e}");
+        Err(e) => {
+            eprintln!("Last.fm {what} failed: {e:?}");
 
             Ok(())
         }

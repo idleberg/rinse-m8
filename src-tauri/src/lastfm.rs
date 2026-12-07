@@ -80,12 +80,26 @@ pub fn track(episode: &Episode) -> Track {
     }
 }
 
-/// Why a call made with a session failed.
-#[derive(Debug)]
+/// Why a call failed.
+#[derive(Debug, PartialEq)]
 pub enum Failure {
     /// Last.fm no longer accepts the session, for example because the user revoked access.
     InvalidSession,
+    /// The account that owns the build's API key has no Last.fm Pro, which every method but scrobbling, now playing
+    /// and auth needs since 1 December 2026.
+    ProRequired,
     Other(String),
+}
+
+/// The failure for an error reply's code and message.
+fn failure((code, message): (Option<u32>, String)) -> Failure {
+    match code {
+        // 9 is "Invalid session key"
+        Some(9) => Failure::InvalidSession,
+        // 33 is "Pro Required"
+        Some(33) => Failure::ProRequired,
+        _ => Failure::Other(message),
+    }
 }
 
 /// Sets `track` as "Scrobbling now" on the session's profile.
@@ -144,14 +158,12 @@ async fn send(
 
 /// Calls a method with a session key among `params`, telling a rejected session apart from other failures.
 async fn post(method: &str, params: &[(&str, &str)]) -> Result<(), Failure> {
-    let reply = call(method, params).await.map_err(Failure::Other)?;
+    parse_post(&call(method, params).await.map_err(Failure::Other)?)
+}
 
-    match parse::<serde_json::Value>(&reply) {
-        Ok(_) => Ok(()),
-        // 9 is "Invalid session key"
-        Err((Some(9), _)) => Err(Failure::InvalidSession),
-        Err((_, message)) => Err(Failure::Other(message)),
-    }
+/// Whether a `post` reply succeeded.
+fn parse_post(reply: &str) -> Result<(), Failure> {
+    parse::<serde_json::Value>(reply).map(drop).map_err(failure)
 }
 
 /// An artist Last.fm finds similar to another, with how similar from 0 to 1.
@@ -163,7 +175,7 @@ pub struct Similar {
 }
 
 /// The artists in an `artist.getSimilar` reply. An artist Last.fm doesn't know has none.
-pub fn parse_similar(reply: &str) -> Result<Vec<Similar>, String> {
+pub fn parse_similar(reply: &str) -> Result<Vec<Similar>, Failure> {
     #[derive(Deserialize)]
     struct Body {
         similarartists: Artists,
@@ -191,7 +203,7 @@ pub fn parse_similar(reply: &str) -> Result<Vec<Similar>, String> {
                 let score = a
                     .score
                     .parse()
-                    .map_err(|e| format!("match {}: {e}", a.score))?;
+                    .map_err(|e| Failure::Other(format!("match {}: {e}", a.score)))?;
 
                 Ok(Similar {
                     name: a.name,
@@ -201,13 +213,17 @@ pub fn parse_similar(reply: &str) -> Result<Vec<Similar>, String> {
             .collect(),
         // 6 is "The artist you supplied could not be found"
         Err((Some(6), _)) => Ok(Vec::new()),
-        Err((_, message)) => Err(message),
+        Err(error) => Err(failure(error)),
     }
 }
 
 /// The artists Last.fm finds similar to `artist`, most similar first.
-pub async fn similar(artist: &str) -> Result<Vec<Similar>, String> {
-    parse_similar(&call("artist.getSimilar", &[("artist", artist)]).await?)
+pub async fn similar(artist: &str) -> Result<Vec<Similar>, Failure> {
+    parse_similar(
+        &call("artist.getSimilar", &[("artist", artist)])
+            .await
+            .map_err(Failure::Other)?,
+    )
 }
 
 /// The shows among `shows` that mention one of `similar` in their title or an episode's display title, best first.
@@ -530,6 +546,13 @@ mod tests {
         assert_eq!(parse_similar(reply), Ok(Vec::new()));
     }
 
+    #[test]
+    fn similar_artists_without_pro_on_the_api_account_need_pro() {
+        let reply = r#"{"error":33,"message":"Pro Required"}"#;
+
+        assert_eq!(parse_similar(reply), Err(Failure::ProRequired));
+    }
+
     fn show(slug: &str, title: &str, genres: &[&str]) -> DirectoryShow {
         DirectoryShow {
             slug: slug.into(),
@@ -636,6 +659,25 @@ mod tests {
                 &[]
             )),
             ["kahn", "pinch"]
+        );
+    }
+
+    #[test]
+    fn a_call_without_pro_on_the_api_account_needs_pro() {
+        let reply = r#"{"error":33,"message":"Pro Required"}"#;
+
+        assert_eq!(parse_post(reply), Err(Failure::ProRequired));
+    }
+
+    #[test]
+    fn a_rejected_session_is_told_apart_from_other_failures() {
+        assert_eq!(
+            parse_post(r#"{"error":9,"message":"Invalid session key"}"#),
+            Err(Failure::InvalidSession)
+        );
+        assert_eq!(
+            parse_post(r#"{"error":11,"message":"Service Offline"}"#),
+            Err(Failure::Other("Service Offline".into()))
         );
     }
 

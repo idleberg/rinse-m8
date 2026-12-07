@@ -12,6 +12,8 @@ const b = episode('b');
 const c = episode('c');
 
 const calls: [string, unknown][] = [];
+/** What the `love` command rejects with, if anything. */
+let loveError: string | undefined;
 /** The download-folder file of each episode that has one, by episode id. */
 const files = new Map<string, string>();
 const stored = new Map<string, unknown>([
@@ -24,6 +26,10 @@ const stored = new Map<string, unknown>([
 mock.module('@tauri-apps/api/core', () => ({
 	invoke: async (command: string, args?: { episode?: Episode }) => {
 		calls.push([command, args]);
+
+		if (command === 'love' && loveError) {
+			throw loveError;
+		}
 
 		if (command === 'local_file') {
 			return files.get(args?.episode?.id ?? '') ?? null;
@@ -63,6 +69,7 @@ const { player } = await import('./player.svelte');
 const { episodes } = await import('./episodes.svelte');
 const { confirmation } = await import('./confirm.svelte');
 const { settings } = await import('./settings.svelte');
+const { errors } = await import('./errors.svelte');
 
 episodes.replace([a, b, c]);
 player.init();
@@ -75,6 +82,8 @@ function settle() {
 beforeEach(async () => {
 	await settle();
 	calls.length = 0;
+	loveError = undefined;
+	errors.clear();
 	player.repeat = 'off';
 });
 
@@ -314,6 +323,19 @@ it('loves and unloves an episode that isn’t loaded, which the player then refl
 	expect(player.loved).toBe(false);
 	expect(stored.get('loved')).toEqual([]);
 	expect(calls.filter(([command]) => command === 'love')).toHaveLength(1);
+});
+
+it('keeps a love Last.fm rejects in the app and shows why in the banner', async () => {
+	loveError = 'Loving on Last.fm needs Last.fm Pro';
+	await player.play(c);
+
+	await player.toggleLove();
+	await settle();
+	expect(player.loved).toBe(true);
+	expect(stored.get('loved')).toEqual(['c']);
+	expect(errors.message).toBe('Loving on Last.fm needs Last.fm Pro');
+
+	await player.toggleLove();
 });
 
 it('keeps each listened episode once in the history, latest first, and stores it', async () => {
