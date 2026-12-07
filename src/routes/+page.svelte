@@ -2,13 +2,17 @@
 	import EpisodeFilters from '#lib/components/EpisodeFilters.svelte';
 	import EpisodeTable from '#lib/components/EpisodeTable.svelte';
 	import ShowSection from '#lib/components/ShowSection.svelte';
-	import { orderSections } from '#lib/episodes';
+	import { defaultSort, orderSections, sortEpisodes } from '#lib/episodes';
 	import { episodes } from '#lib/episodes.svelte';
 	import { filters } from '#lib/filters.svelte';
 	import { findLatest } from '#lib/latest.svelte';
+	import { player } from '#lib/player.svelte';
 	import { settings } from '#lib/settings.svelte';
 
 	let showSeen = $state(false);
+
+	/** The table's, so Play all goes in the order shown. */
+	let sort = $state(defaultSort);
 
 	const latestLimit = 15;
 	let latestExpanded = $state(false);
@@ -37,13 +41,29 @@
 
 {#if settings.stored.subscriptions.length}
 	<section class="latest">
-		<h2>Latest</h2>
+		<header>
+			<h2>Latest</h2>
+			{#if latest.length}
+				<button
+					type="button"
+					class="icon"
+					aria-label="Play all"
+					title="Play all"
+					onclick={() => player.playAll(sortEpisodes(latest, sort))}
+				>
+					<svg viewBox="0 0 16 16" data-icon="play" aria-hidden="true">
+						<path d="M4 2.5l9 5.5-9 5.5z" />
+					</svg>
+				</button>
+			{/if}
+		</header>
 		{#if latest.length}
 			<EpisodeTable
 				episodes={latest}
 				limit={latestExpanded ? undefined : latestLimit}
 				markable
 				subscribable
+				bind:sort
 			/>
 			{#if latest.length > latestLimit}
 				<button type="button" aria-expanded={latestExpanded} onclick={() => {
@@ -78,8 +98,15 @@
 		margin: 0 0 2rem;
 	}
 
-	.latest h2 {
+	.latest header {
+		display: flex;
+		gap: 1rem;
+		align-items: center;
 		margin: 0 0 0.5rem;
+	}
+
+	.latest h2 {
+		margin: 0;
 		font-size: 1.25rem;
 		text-transform: var(--case);
 	}
