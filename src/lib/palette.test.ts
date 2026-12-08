@@ -2,7 +2,14 @@
 
 import { beforeEach, describe, expect, test as it } from 'bun:test';
 import type { Episode } from './episodes';
-import { Palette, type PaletteEntry, playEntries, showEntries } from './palette';
+import {
+	onOff,
+	Palette,
+	type PaletteEntry,
+	playEntries,
+	settingEntries,
+	showEntries,
+} from './palette';
 
 const local = new Map<string, string>();
 
@@ -237,4 +244,39 @@ it('narrows to one episode by part of its show title and its date', () => {
 	]);
 
 	expect(texts(palette, 'hessle 2026/11/09')).toEqual(['Play: Hessle Audio · 2026/11/09']);
+});
+
+describe('setting entries', () => {
+	it('list each value but the current one, labelled, and hand the value to pick', () => {
+		const picked: (string | undefined)[] = [];
+		const appearance = settingEntries(
+			'Appearance',
+			[
+				['light', 'Light'],
+				[undefined, 'System'],
+				['dark', 'Dark'],
+			],
+			'dark',
+			(value) => picked.push(value),
+		);
+
+		expect(appearance.map((entry) => entry.text)).toEqual([
+			'Settings: Appearance: Light',
+			'Settings: Appearance: System',
+		]);
+
+		appearance[1]?.run();
+
+		expect(picked).toEqual([undefined]);
+	});
+
+	it('offer on/off settings as On and Off, each value with its own key', () => {
+		const on = settingEntries('Group by Show', onOff, false, Boolean);
+		const off = settingEntries('Group by Show', onOff, true, Boolean);
+
+		expect([...on, ...off].map(({ key, text }) => [key, text])).toEqual([
+			['settings:Group by Show:true', 'Settings: Group by Show: On'],
+			['settings:Group by Show:false', 'Settings: Group by Show: Off'],
+		]);
+	});
 });

@@ -7,7 +7,7 @@
 	import type { ShowOrder } from '#lib/episodes';
 	import { errors } from '#lib/errors.svelte';
 	import { lastfm } from '#lib/lastfm.svelte';
-	import { type AutoDownloads, type ImageStyle, type PlayBehaviour, settings } from '#lib/settings.svelte';
+	import { type AutoDownloads, autoDownloadModes, type ImageStyle, imageStyles, type PlayBehaviour, playBehaviours, settings, showOrders } from '#lib/settings.svelte';
 	import { filterSettings } from '#lib/settings-filter';
 	import { theme, themes } from '#lib/theme.svelte';
 	import { updates } from '#lib/updates.svelte';
@@ -21,26 +21,6 @@
 	/** In weeks, where 0 is never. */
 	// biome-ignore lint/style/noMagicNumbers: the list is the menu's choices
 	const seenAfterWeeks = [0, 1, 2, 4, 8, 12];
-	const imageStyles: [ImageStyle, string][] = [
-		['original', 'Original'],
-		['grayscale', 'Black & white'],
-		['dithered', 'Dithered'],
-	];
-	const showOrders: [ShowOrder, string][] = [
-		['alphabetical', 'Alphabetical'],
-		['subscribed', 'Subscription date'],
-		['lastUpdated', 'Last updated'],
-	];
-	const autoDownloads: [AutoDownloads, string][] = [
-		['off', 'Off'],
-		['selected', 'Selected shows'],
-		['all', 'All subscribed shows'],
-	];
-	const playBehaviours: [PlayBehaviour, string][] = [
-		['ask', 'Always ask'],
-		['play', 'Always play'],
-		['queue', 'Always queue'],
-	];
 	const bytesPerMegabyte = 1e6;
 	const megabytes = new Intl.NumberFormat(undefined, { style: 'unit', unit: 'megabyte', maximumFractionDigits: 1, maximumSignificantDigits: 1, roundingPriority: 'morePrecision' });
 
@@ -291,7 +271,7 @@
 			<dt>Automatic Downloads</dt>
 			<dd>
 				<select aria-label="Automatic downloads" value={settings.stored.autoDownloads} onchange={(e) => settings.save('autoDownloads', e.currentTarget.value as AutoDownloads)}>
-					{#each autoDownloads as [mode, label]}
+					{#each autoDownloadModes as [mode, label]}
 						<option value={mode}>{label}</option>
 					{/each}
 				</select>

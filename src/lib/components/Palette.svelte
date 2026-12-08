@@ -1,12 +1,14 @@
 <script lang="ts">
+	import { appearance, appearances } from '#lib/appearance.svelte';
 	import { directory } from '#lib/directory.svelte';
 	import { downloads } from '#lib/downloads.svelte';
 	import { episodes } from '#lib/episodes.svelte';
 	import { errors } from '#lib/errors.svelte';
 	import { openShow, openTab, tabs } from '#lib/navigation';
-	import { Palette, type PaletteCommand, playEntries, showEntries } from '#lib/palette';
+	import { onOff, Palette, type PaletteCommand, playEntries, settingEntries, showEntries } from '#lib/palette';
 	import { player } from '#lib/player.svelte';
-	import { settings } from '#lib/settings.svelte';
+	import { autoDownloadModes, imageStyles, playBehaviours, settings, showOrders } from '#lib/settings.svelte';
+	import { theme, themes } from '#lib/theme.svelte';
 
 	const id = $props.id();
 
@@ -28,6 +30,16 @@
 		...player.commands,
 		...showEntries([...(directory.shows ?? []), ...settings.stored.subscriptions], openShow),
 		...playEntries(episodes.list, downloads.queue.downloaded, settings.subscribed, player.playOrQueue),
+		...settingEntries('Appearance', appearances, appearance.current, appearance.pick),
+		...settingEntries('Theme', [...Object.entries(themes), ...theme.custom.map((custom) => [custom.value, custom.name] as const)], theme.current, theme.pick),
+		...settingEntries('Image Style', imageStyles, settings.stored.imageStyle, (value) => settings.save('imageStyle', value)),
+		...settingEntries('”My Shows” Order', showOrders, settings.stored.showOrder, (value) => settings.save('showOrder', value)),
+		...settingEntries('Window', onOff, settings.stored.keepRunning, (value) => settings.save('keepRunning', value)),
+		...settingEntries('Dock Icon', onOff, settings.stored.unseenBadge, (value) => settings.save('unseenBadge', value)),
+		...settingEntries('Automatic Downloads', autoDownloadModes, settings.stored.autoDownloads, (value) => settings.save('autoDownloads', value)),
+		...settingEntries('Group by Show', onOff, settings.stored.groupByShow, (value) => settings.save('groupByShow', value)),
+		...settingEntries('Play Behaviour', playBehaviours, settings.stored.playBehaviour, (value) => settings.save('playBehaviour', value)),
+		...settingEntries('When Finished', onOff, settings.stored.clearPlayer, (value) => settings.save('clearPlayer', value)),
 	]);
 
 	const results = $derived.by(() => {

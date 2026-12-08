@@ -124,6 +124,32 @@ export class Palette<Entry extends PaletteEntry> {
 	}
 }
 
+/** A setting's values with their labels, in the order its control lists them. */
+export type Options<Value> = readonly (readonly [Value, string])[];
+
+/** The values of a checkbox setting. */
+export const onOff: Options<boolean> = [
+	[true, 'On'],
+	[false, 'Off'],
+];
+
+/** A `Settings:` entry for each of the `name` setting's `options` but the `current` one, which hands its value to
+ * `pick`. */
+export function settingEntries<Value>(
+	name: string,
+	options: Options<Value>,
+	current: Value,
+	pick: (value: Value) => unknown,
+): PaletteCommand[] {
+	return options
+		.filter(([value]) => value !== current)
+		.map(([value, label]) => ({
+			key: `settings:${name}:${value}`,
+			text: `Settings: ${name}: ${label}`,
+			run: () => pick(value),
+		}));
+}
+
 /** A `Show:` entry for each show in `shows`, each slug once, that opens the show. */
 export function showEntries(shows: Show[], open: (slug: string) => unknown): PaletteCommand[] {
 	const bySlug = new Map(shows.map((show) => [show.slug, show]));

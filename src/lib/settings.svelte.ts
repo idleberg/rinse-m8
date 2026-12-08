@@ -3,6 +3,7 @@ import { open, save } from '@tauri-apps/plugin-dialog';
 import { choose, confirm } from './confirm.svelte';
 import type { Show, ShowOrder } from './episodes';
 import { errors } from './errors.svelte';
+import type { Options } from './palette';
 import { toast } from './toast.svelte';
 
 export interface Stored {
@@ -38,6 +39,31 @@ export type AutoDownloads = 'off' | 'selected' | 'all';
 
 /** What PLAY on an episode row does while another episode plays. */
 export type PlayBehaviour = 'ask' | 'play' | 'queue';
+
+// The menus' choices, shared by the Settings view and the palette
+export const imageStyles: Options<ImageStyle> = [
+	['original', 'Original'],
+	['grayscale', 'Black & white'],
+	['dithered', 'Dithered'],
+];
+
+export const showOrders: Options<ShowOrder> = [
+	['alphabetical', 'Alphabetical'],
+	['subscribed', 'Subscription date'],
+	['lastUpdated', 'Last updated'],
+];
+
+export const autoDownloadModes: Options<AutoDownloads> = [
+	['off', 'Off'],
+	['selected', 'Selected shows'],
+	['all', 'All subscribed shows'],
+];
+
+export const playBehaviours: Options<PlayBehaviour> = [
+	['ask', 'Always ask'],
+	['play', 'Always play'],
+	['queue', 'Always queue'],
+];
 
 const jsonFilters = [{ name: 'JSON', extensions: ['json'] }];
 
