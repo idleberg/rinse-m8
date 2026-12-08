@@ -760,6 +760,23 @@ fn migrate_store_files(app: &tauri::AppHandle) {
     }
 }
 
+/// Gives downloads in the download folder that still have the old name their episode's new one, if there's a folder.
+fn rename_old_downloads(app: &tauri::AppHandle, downloaded: &[String]) {
+    let settings = match load_settings(app, serde_json::Map::new()) {
+        Ok(settings) => settings,
+        Err(e) => return eprintln!("loading the settings to rename old downloads failed: {e}"),
+    };
+
+    let Some(folder) = settings.folder() else {
+        return;
+    };
+
+    match load_episodes(app) {
+        Ok(cache) => rinse::rename_old_downloads(folder, &cache, downloaded),
+        Err(e) => eprintln!("loading the episodes to rename old downloads failed: {e}"),
+    }
+}
+
 fn image_cache(app: &tauri::AppHandle) -> Result<PathBuf, String> {
     app.path()
         .app_cache_dir()
@@ -1349,6 +1366,10 @@ pub fn run() {
             // Before any store loads, so installs from before the identifier change keep their data
             migrate_store_files(app.handle());
 
+            let queue = load_downloads(app.handle());
+
+            rename_old_downloads(app.handle(), &queue.downloaded);
+
             if let Err(e) = allow_custom_themes(app.handle()) {
                 eprintln!("allowing the custom themes folder failed: {e}");
             }
@@ -1356,7 +1377,7 @@ pub fn run() {
             let (cancel, cancelled) = tokio::sync::mpsc::unbounded_channel();
 
             app.manage(Downloads {
-                queue: Mutex::new(load_downloads(app.handle())),
+                queue: Mutex::new(queue),
                 wake: tokio::sync::Notify::new(),
                 cancel,
             });

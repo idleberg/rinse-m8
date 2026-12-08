@@ -6,10 +6,10 @@
 
 **Status:** ready-for-agent
 
-- [ ] The download folder and each show folder directly inside it are walked, and nothing deeper
-- [ ] A `.mp3` or `.mp3.part` whose old name belongs to one cached episode is renamed to that episode's new name, in the same folder
-- [ ] An old name shared by several cached episodes is renamed for the one that comes earliest in the `downloaded` list, and left alone when none of them is listed
-- [ ] A file is left alone when its new name already exists, and nothing is ever deleted
-- [ ] Files whose names match no cached episode, and files that already have the new name, are untouched, so running it twice changes nothing more
-- [ ] A test covers each of the rules above with a temp folder
-- [ ] `cargo test` passes
+- [x] The download folder and each show folder directly inside it are walked, and nothing deeper
+- [x] A `.mp3` or `.mp3.part` whose old name belongs to one cached episode is renamed to that episode's new name, in the same folder
+- [x] An old name shared by several cached episodes is renamed for the one that comes earliest in the `downloaded` list, and left alone when none of them is listed
+- [x] A file is left alone when its new name already exists, and nothing is ever deleted
+- [x] Files whose names match no cached episode, and files that already have the new name, are untouched, so running it twice changes nothing more
+- [x] A test covers each of the rules above with a temp folder
+- [x] `cargo test` passes

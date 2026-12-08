@@ -1406,9 +1406,15 @@ pub fn show_folder(episode: &Episode) -> String {
     show.trim().to_string()
 }
 
-/// `<Show> - <YYYY-MM-DD>.mp3`, the show part cleaned by `show_folder`.
+/// `<Show> - <YYYY-MM-DD> <id>.mp3`, the show part cleaned by `show_folder`. The id tells apart episodes of one show
+/// on one day.
 pub fn file_name(episode: &Episode) -> String {
-    format!("{} - {}.mp3", show_folder(episode), episode.date)
+    format!(
+        "{} - {} {}.mp3",
+        show_folder(episode),
+        episode.date,
+        episode.id
+    )
 }
 
 /// Where a download of the episode is saved: its `show_folder` inside `folder` when grouping by show, else `folder`.
@@ -1432,6 +1438,72 @@ pub fn downloaded_file(folder: &Path, episode: &Episode, group_by_show: bool) ->
         .into_iter()
         .map(|grouped| save_folder(folder, episode, grouped).join(&name))
         .find(|path| path.is_file())
+}
+
+/// Renames downloads and partial downloads in `folder` and its show folders that still have the old
+/// `<Show> - <YYYY-MM-DD>` name to their episode's `file_name`.
+pub fn rename_old_downloads(folder: &Path, cache: &[Episode], downloaded: &[String]) {
+    let mut by_old_name: BTreeMap<String, Vec<&Episode>> = BTreeMap::new();
+
+    for episode in cache {
+        let old_name = format!("{} - {}", show_folder(episode), episode.date);
+
+        by_old_name.entry(old_name).or_default().push(episode);
+    }
+
+    let show_folders = std::fs::read_dir(folder)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .map(|entry| entry.path())
+        .filter(|path| path.is_dir());
+
+    for dir in std::iter::once(folder.to_path_buf()).chain(show_folders) {
+        let Ok(entries) = std::fs::read_dir(&dir) else {
+            continue;
+        };
+
+        for path in entries.flatten().map(|entry| entry.path()) {
+            let Some(name) = path.file_name().and_then(|n| n.to_str()) else {
+                continue;
+            };
+
+            // `rest` keeps `.part` on a partial download
+            let Some((old_name, rest @ ("" | ".part"))) = name.rsplit_once(".mp3") else {
+                continue;
+            };
+
+            let Some(episode) = by_old_name
+                .get(old_name)
+                .and_then(|candidates| owner(candidates, downloaded))
+            else {
+                continue;
+            };
+
+            let target = dir.join(format!("{}{rest}", file_name(episode)));
+
+            // Never onto an existing file, which a rename would replace, losing a download
+            if !path.is_file() || target.exists() {
+                continue;
+            }
+
+            if let Err(e) = std::fs::rename(&path, &target) {
+                eprintln!("renaming {path:?} to {target:?} failed: {e}");
+            }
+        }
+    }
+}
+
+/// Which of the cached episodes that share an old name the file holds: the only one, else the one earliest in
+/// `downloaded`, since the others were only marked as downloaded by its name.
+fn owner<'a>(candidates: &[&'a Episode], downloaded: &[String]) -> Option<&'a Episode> {
+    if let [only] = candidates {
+        return Some(only);
+    }
+
+    downloaded
+        .iter()
+        .find_map(|id| candidates.iter().find(|e| e.id == *id).copied())
 }
 
 impl Settings {
@@ -2512,6 +2584,154 @@ mod tests {
         std::fs::remove_dir_all(&folder).unwrap();
     }
 
+    #[test]
+    fn episodes_of_one_show_on_one_day_are_separate_downloads() {
+        let folder = std::env::temp_dir().join(format!("rinse-same-day-{}", std::process::id()));
+        let downloaded = episode("2318258");
+        let other = episode("2318260");
+
+        assert_eq!(downloaded.show_title, other.show_title);
+        assert_eq!(downloaded.date, other.date);
+
+        std::fs::create_dir_all(&folder).unwrap();
+        std::fs::write(folder.join(file_name(&downloaded)), []).unwrap();
+
+        assert_eq!(
+            downloaded_file(&folder, &downloaded, false),
+            Some(folder.join("Rinse France Guest Show - 2026-10-29 2318258.mp3"))
+        );
+        assert_eq!(downloaded_file(&folder, &other, false), None);
+        std::fs::remove_dir_all(&folder).unwrap();
+    }
+
+    #[test]
+    fn an_old_download_takes_its_episodes_new_name_in_its_own_folder() {
+        let folder = std::env::temp_dir().join(format!("rinse-rename-one-{}", std::process::id()));
+        let show = folder.join("Dubquake Records");
+
+        std::fs::create_dir_all(&show).unwrap();
+        std::fs::write(folder.join("Dubquake Records - 2026-10-25.mp3"), []).unwrap();
+        std::fs::write(show.join("Dubquake Records - 2026-10-25.mp3.part"), []).unwrap();
+        rename_old_downloads(&folder, &[episode("2315290")], &[]);
+
+        assert!(folder
+            .join("Dubquake Records - 2026-10-25 2315290.mp3")
+            .is_file());
+        assert!(show
+            .join("Dubquake Records - 2026-10-25 2315290.mp3.part")
+            .is_file());
+        assert!(!folder.join("Dubquake Records - 2026-10-25.mp3").exists());
+        assert!(!show.join("Dubquake Records - 2026-10-25.mp3.part").exists());
+        std::fs::remove_dir_all(&folder).unwrap();
+    }
+
+    #[test]
+    fn an_old_name_shared_by_several_episodes_goes_to_the_one_downloaded_first() {
+        let folder =
+            std::env::temp_dir().join(format!("rinse-rename-shared-{}", std::process::id()));
+        let cache = [episode("2318258"), episode("2318260")];
+        let old = folder.join("Rinse France Guest Show - 2026-10-29.mp3");
+
+        std::fs::create_dir_all(&folder).unwrap();
+        std::fs::write(&old, []).unwrap();
+        rename_old_downloads(&folder, &cache, &["2315290".into()]);
+
+        assert!(old.is_file());
+
+        rename_old_downloads(
+            &folder,
+            &cache,
+            &["2315290".into(), "2318260".into(), "2318258".into()],
+        );
+
+        assert!(!old.exists());
+        assert!(folder
+            .join("Rinse France Guest Show - 2026-10-29 2318260.mp3")
+            .is_file());
+        std::fs::remove_dir_all(&folder).unwrap();
+    }
+
+    #[test]
+    fn an_old_download_is_left_alone_when_its_new_name_is_taken() {
+        let folder =
+            std::env::temp_dir().join(format!("rinse-rename-taken-{}", std::process::id()));
+        let old = folder.join("Dubquake Records - 2026-10-25.mp3");
+        let new = folder.join("Dubquake Records - 2026-10-25 2315290.mp3");
+
+        std::fs::create_dir_all(&folder).unwrap();
+        std::fs::write(&old, "old").unwrap();
+        std::fs::write(&new, "new").unwrap();
+        rename_old_downloads(&folder, &[episode("2315290")], &[]);
+
+        assert_eq!(std::fs::read_to_string(&old).unwrap(), "old");
+        assert_eq!(std::fs::read_to_string(&new).unwrap(), "new");
+        std::fs::remove_dir_all(&folder).unwrap();
+    }
+
+    #[test]
+    fn old_downloads_below_the_show_folders_are_not_renamed() {
+        let folder = std::env::temp_dir().join(format!("rinse-rename-deep-{}", std::process::id()));
+        let deep = folder.join("Dubquake Records").join("older");
+        let old = deep.join("Dubquake Records - 2026-10-25.mp3");
+
+        std::fs::create_dir_all(&deep).unwrap();
+        std::fs::write(&old, []).unwrap();
+        rename_old_downloads(&folder, &[episode("2315290")], &[]);
+
+        assert!(old.is_file());
+        std::fs::remove_dir_all(&folder).unwrap();
+    }
+
+    #[test]
+    fn renaming_old_downloads_leaves_other_files_and_a_second_run_changes_nothing() {
+        let folder =
+            std::env::temp_dir().join(format!("rinse-rename-twice-{}", std::process::id()));
+        let names = [
+            "Dubquake Records - 2026-10-25 2315290.mp3",
+            "Dubquake Records - 2026-10-24.mp3",
+            "Someone Else - 2026-10-25.mp3",
+            "Dubquake Records - 2026-10-25.txt",
+        ];
+        let listing = || {
+            let mut names: Vec<_> = std::fs::read_dir(&folder)
+                .unwrap()
+                .map(|entry| entry.unwrap().file_name())
+                .collect();
+
+            names.sort();
+
+            names
+        };
+
+        std::fs::create_dir_all(&folder).unwrap();
+
+        for name in names {
+            std::fs::write(folder.join(name), []).unwrap();
+        }
+
+        rename_old_downloads(&folder, &[episode("2315290")], &[]);
+
+        let mut expected: Vec<std::ffi::OsString> = names.iter().map(Into::into).collect();
+
+        expected.sort();
+
+        assert_eq!(listing(), expected);
+
+        std::fs::write(folder.join("Dubquake Records - 2026-10-25.mp3.part"), []).unwrap();
+        rename_old_downloads(&folder, &[episode("2315290")], &[]);
+
+        let once = listing();
+
+        assert!(folder
+            .join("Dubquake Records - 2026-10-25 2315290.mp3.part")
+            .is_file());
+
+        rename_old_downloads(&folder, &[episode("2315290")], &[]);
+
+        assert_eq!(listing(), once);
+        std::fs::remove_dir_all(&folder).unwrap();
+    }
+
     #[tokio::test]
     async fn a_file_already_in_the_folder_is_not_downloaded_again() {
         let folder = std::env::temp_dir().join(format!("rinse-existing-{}", std::process::id()));
@@ -2588,11 +2808,11 @@ mod tests {
 
         assert_eq!(downloaded_file(&folder, &episode, false), None);
 
-        std::fs::write(show.join("AB CDE - 2026-10-25.mp3"), []).unwrap();
+        std::fs::write(show.join("AB CDE - 2026-10-25 2315290.mp3"), []).unwrap();
 
         assert_eq!(
             downloaded_file(&folder, &episode, false),
-            Some(show.join("AB CDE - 2026-10-25.mp3"))
+            Some(show.join("AB CDE - 2026-10-25 2315290.mp3"))
         );
         std::fs::remove_dir_all(&folder).unwrap();
     }
@@ -2989,10 +3209,18 @@ mod tests {
     }
 
     #[test]
-    fn file_name_is_show_and_london_date() {
+    fn file_name_is_show_london_date_and_id() {
         assert_eq!(
             file_name(&episode("2315290")),
-            "Dubquake Records - 2026-10-25.mp3"
+            "Dubquake Records - 2026-10-25 2315290.mp3"
+        );
+    }
+
+    #[test]
+    fn a_partial_download_is_the_file_name_with_part() {
+        assert_eq!(
+            part_path(&episode("2315290"), Path::new("downloads")),
+            Path::new("downloads/Dubquake Records - 2026-10-25 2315290.mp3.part")
         );
     }
 
@@ -3003,6 +3231,6 @@ mod tests {
             ..episode("2315290")
         };
 
-        assert_eq!(file_name(&e), "AB CDE - 2026-10-25.mp3");
+        assert_eq!(file_name(&e), "AB CDE - 2026-10-25 2315290.mp3");
     }
 }
