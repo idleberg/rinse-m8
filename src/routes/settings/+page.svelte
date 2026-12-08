@@ -9,6 +9,7 @@
 	import { type AutoDownloads, autoDownloadModes, type ImageStyle, imageStyles, type PlayBehaviour, playBehaviours, settings, showOrders } from '#lib/settings.svelte';
 	import { filterSettings } from '#lib/settings-filter';
 	import { theme, themes } from '#lib/theme.svelte';
+	import { transfer } from '#lib/transfer.svelte';
 	import { updates } from '#lib/updates.svelte';
 
 	/** In hours. */
@@ -208,9 +209,9 @@
 			</dd>
 			<dt>Subscriptions</dt>
 			<dd>
-				<button type="button" onclick={settings.importFile} disabled={settings.importing}>Import…</button>
-				<button type="button" onclick={settings.exportFile} disabled={settings.importing}>Export…</button>
-				{#if settings.importing}
+				<button type="button" onclick={transfer.importFile} disabled={transfer.importing}>Import…</button>
+				<button type="button" onclick={transfer.exportFile} disabled={transfer.importing}>Export…</button>
+				{#if transfer.importing}
 					<span class="muted">importing…</span>
 				{/if}
 			</dd>

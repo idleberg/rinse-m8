@@ -338,6 +338,19 @@ it('keeps a love Last.fm rejects in the app and shows why in the banner', async 
 	await player.toggleLove();
 });
 
+it('adds imported loves after the existing ones, once each, without sending them to Last.fm', async () => {
+	await player.toggleLove(c);
+	calls.length = 0;
+
+	await player.addLoves(['a', 'c', 'b']);
+	expect(player.lovedIds).toEqual(['c', 'a', 'b']);
+	expect(stored.get('loved')).toEqual(['c', 'a', 'b']);
+	expect(calls.filter(([command]) => command === 'love')).toHaveLength(0);
+
+	player.lovedIds = [];
+	stored.set('loved', []);
+});
+
 it('keeps each listened episode once in the history, latest first, and stores it', async () => {
 	player.playHistory = [];
 	await player.play(a);

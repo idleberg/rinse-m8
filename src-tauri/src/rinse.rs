@@ -296,6 +296,12 @@ pub struct Export {
     /// Every subscribed show, in subscription order.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub subscriptions: Option<Vec<ExportedSubscription>>,
+    /// The loved episodes in full, as cached, in loved order: another machine's cache lacks them.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub favourites: Option<Vec<Episode>>,
+    /// The preferences that make sense on another machine, checked only when imported.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub settings: Option<serde_json::Map<String, serde_json::Value>>,
 }
 
 /// A subscribed show in an export file.
@@ -309,10 +315,13 @@ pub struct ExportedSubscription {
     pub auto_download: bool,
 }
 
-/// The sections ticked in the Export dialog.
-#[derive(Debug, Deserialize)]
+/// The sections ticked in the Export dialog. The views put together the favourites and settings, as only they hold the
+/// loves, theme and appearance.
+#[derive(Debug, Default, Deserialize)]
 pub struct Sections {
     pub subscriptions: bool,
+    pub favourites: Option<Vec<Episode>>,
+    pub settings: Option<serde_json::Map<String, serde_json::Value>>,
 }
 
 /// The ticked sections of `settings` as an export file.
@@ -331,6 +340,8 @@ pub fn export(settings: &Settings, sections: Sections) -> Result<String, String>
     serde_json::to_string_pretty(&Export {
         version: EXPORT_VERSION,
         subscriptions,
+        favourites: sections.favourites,
+        settings: sections.settings,
     })
     .map_err(|e| e.to_string())
 }
@@ -2301,6 +2312,7 @@ mod tests {
             &dubquake_settings(),
             Sections {
                 subscriptions: true,
+                ..Default::default()
             },
         )
         .unwrap();
@@ -2325,12 +2337,40 @@ mod tests {
             &dubquake_settings(),
             Sections {
                 subscriptions: false,
+                ..Default::default()
             },
         )
         .unwrap();
 
         assert!(!json.contains("subscriptions"), "{json}");
         assert!(parse_export(&json).unwrap().subscriptions.is_none());
+    }
+
+    #[test]
+    fn exported_favourites_and_settings_parse_back() {
+        let loved = fixture().into_iter().take(2).collect::<Vec<_>>();
+        let preferences = serde_json::json!({ "showOrder": "alphabetical", "appearance": null });
+        let json = export(
+            &dubquake_settings(),
+            Sections {
+                favourites: Some(loved.clone()),
+                settings: preferences.as_object().cloned(),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+
+        assert!(!json.contains("subscriptions"), "{json}");
+
+        let file = parse_export(&json).unwrap();
+
+        assert_eq!(file.favourites.unwrap(), loved);
+        assert_eq!(serde_json::Value::from(file.settings.unwrap()), preferences);
+    }
+
+    #[test]
+    fn parsing_an_export_rejects_a_malformed_favourite() {
+        assert!(parse_export(r#"{"version": 1, "favourites": [{"id": "a"}]}"#).is_err());
     }
 
     #[test]

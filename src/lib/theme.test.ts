@@ -66,7 +66,9 @@ startup.id = 'custom-theme';
 startup.href = local.get('skin-href') ?? '';
 document.body.append(startup);
 
-const { theme, themes } = await import('./theme.svelte');
+// A copy of its own, as another test file may have loaded the module, which reads the stored theme once
+const copy = './theme.svelte?startup';
+const { theme, themes }: typeof import('./theme.svelte') = await import(copy);
 const { errors } = await import('./errors.svelte');
 
 it('loads a stored custom theme missing from the list as Graphix', async () => {

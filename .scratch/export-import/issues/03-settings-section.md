@@ -4,13 +4,13 @@
 
 **Blocked by:** 01
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] The Export dialog lists Settings, always enabled and ticked
-- [ ] The exported settings hold exactly the fields the spec lists, with `appearance` `null` while it follows the system
-- [ ] The Import dialog lists Settings, disabled and unticked when the file has none
-- [ ] Imported settings show in the Settings view without a restart, and the theme and appearance change at once
-- [ ] Keys missing from the file keep their current value, and unknown keys are ignored
-- [ ] A malformed value is reported and nothing from the section is saved
-- [ ] A custom theme that doesn't exist here leaves the current theme picked
-- [ ] Ticked sections apply in the order Settings, Favourites, Subscriptions, and a failure keeps the sections already applied
+- [x] The Export dialog lists Settings, always enabled and ticked
+- [x] The exported settings hold exactly the fields the spec lists, with `appearance` `null` while it follows the system
+- [x] The Import dialog lists Settings, disabled and unticked when the file has none
+- [x] Imported settings show in the Settings view without a restart, and the theme and appearance change at once
+- [x] Keys missing from the file keep their current value, and unknown keys are ignored
+- [x] A malformed value is reported and nothing from the section is saved
+- [x] A custom theme that doesn't exist here leaves the current theme picked
+- [x] Ticked sections apply in the order Settings, Favourites, Subscriptions, and a failure keeps the sections already applied

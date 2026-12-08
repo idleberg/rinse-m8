@@ -1033,17 +1033,26 @@ fn read_export(path: PathBuf) -> Result<rinse::Export, String> {
     rinse::parse_export(&std::fs::read_to_string(path).map_err(|e| e.to_string())?)
 }
 
-/// Applies the sections `file` holds. Subscriptions flag their shows for auto-download, then subscribe to the shows
-/// that aren't subscribed yet, one at a time, stopping at the first that fails. The ones before it stay subscribed, so
-/// importing again picks up where it stopped.
+/// Merges an export file's favourites into the episode cache and returns the whole cache. The loves are the views'.
 #[tauri::command]
-async fn import_file(
+fn import_favourites(
     app: tauri::AppHandle,
-    file: rinse::Export,
+    episodes: Vec<rinse::Episode>,
+) -> Result<Vec<rinse::Episode>, String> {
+    merge(&app, episodes)
+}
+
+/// Flags an export file's shows for auto-download, then subscribes to the ones that aren't subscribed yet, one at a
+/// time, stopping at the first that fails. The ones before it stay subscribed, so importing again picks up where it
+/// stopped.
+#[tauri::command]
+async fn import_subscriptions(
+    app: tauri::AppHandle,
+    subscriptions: Vec<rinse::ExportedSubscription>,
 ) -> Result<rinse::Settings, String> {
     let mut pending = Vec::new();
     let mut settings = update_settings(&app, |s| {
-        pending = s.import_subscriptions(file.subscriptions.unwrap_or_default());
+        pending = s.import_subscriptions(subscriptions);
     })?;
 
     for show in pending {
@@ -1468,7 +1477,8 @@ pub fn run() {
             set_auto_download,
             export_file,
             read_export,
-            import_file,
+            import_favourites,
+            import_subscriptions,
             get_show_directory,
             get_recommended_shows,
             take_opened_link

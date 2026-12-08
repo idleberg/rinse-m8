@@ -1,6 +1,6 @@
 import { invoke } from '@tauri-apps/api/core';
-import { open, save } from '@tauri-apps/plugin-dialog';
-import { choose, confirm, type Option, pick } from './confirm.svelte';
+import { open } from '@tauri-apps/plugin-dialog';
+import { choose, confirm } from './confirm.svelte';
 import type { Show, ShowOrder } from './episodes';
 import { errors } from './errors.svelte';
 import type { Options } from './palette';
@@ -65,21 +65,22 @@ export const playBehaviours: Options<PlayBehaviour> = [
 	['queue', 'Always queue'],
 ];
 
-const jsonFilters = [{ name: 'JSON', extensions: ['json'] }];
+/** The settings the Settings view saves one at a time, which an export file carries to another machine. */
+export const portable = [
+	'autoDownloads',
+	'groupByShow',
+	'keepRunning',
+	'unseenBadge',
+	'clearPlayer',
+	'updateInterval',
+	'appUpdateInterval',
+	'seenAfter',
+	'imageStyle',
+	'showOrder',
+	'playBehaviour',
+] as const;
 
-/** A part of the export file, picked in the Export and Import dialogs. */
-type Section = 'subscriptions';
-
-/** An export file, as `read_export` reads it. A section the file lacks is missing. */
-interface ExportFile {
-	version: number;
-	subscriptions?: unknown[];
-}
-
-/** A dialog's checkbox for the section, ticked only while there's something to export or import. */
-function section(key: Section, label: string, available: boolean): Option<Section> {
-	return { key, label, checked: available, disabled: !available };
-}
+export type Portable = (typeof portable)[number];
 
 /** How long the unsubscribe toast shows, in milliseconds: long enough to reach its UNDO button. */
 const undoShownFor = 5000;
@@ -113,8 +114,6 @@ class Settings {
 	subscribed = $derived(this.stored.subscriptions.map((s) => s.slug));
 	/** Show slugs, while their subscribe or unsubscribe runs. */
 	subscribing = $state<string[]>([]);
-	/** While an import subscribes to the file's shows. */
-	importing = $state(false);
 	/** In bytes, or null until measured. */
 	imageCacheSize = $state<number | null>(null);
 
@@ -212,20 +211,7 @@ class Settings {
 	};
 
 	/** Saves a checkbox, interval or menu choice, and puts the stored value back if saving fails. */
-	async save<
-		K extends
-			| 'autoDownloads'
-			| 'groupByShow'
-			| 'keepRunning'
-			| 'unseenBadge'
-			| 'clearPlayer'
-			| 'updateInterval'
-			| 'appUpdateInterval'
-			| 'seenAfter'
-			| 'imageStyle'
-			| 'showOrder'
-			| 'playBehaviour',
-	>(key: K, value: Stored[K]) {
+	async save<K extends Portable>(key: K, value: Stored[K]) {
 		const previous = this.stored[key];
 
 		errors.clear();
@@ -345,86 +331,6 @@ class Settings {
 			this.subscribing = this.subscribing.filter((s) => s !== show.slug);
 		}
 	}
-
-	/** Subscribes to the shows in a file chosen by the user, keeping the existing subscriptions. */
-	/** Asks for a file, then which of its sections to apply. */
-	importFile = async () => {
-		errors.clear();
-
-		try {
-			const path = await open({ title: 'Import', filters: jsonFilters });
-
-			if (!path) {
-				return;
-			}
-
-			const file = await invoke<ExportFile>('read_export', { path });
-			const sections = await pick({
-				title: 'Import',
-				message: 'Choose what to import.',
-				primaryAction: 'Import',
-				secondaryAction: 'Cancel',
-				options: [
-					section(
-						'subscriptions',
-						`Subscriptions (${file.subscriptions?.length ?? 0})`,
-						Boolean(file.subscriptions),
-					),
-				],
-			});
-
-			if (!sections) {
-				return;
-			}
-
-			this.importing = true;
-			this.stored = await invoke<Stored>('import_file', {
-				file: Object.fromEntries(
-					Object.entries(file).filter(
-						([key]) => key === 'version' || sections.includes(key as Section),
-					),
-				),
-			});
-		} catch (e) {
-			errors.report(e);
-		} finally {
-			this.importing = false;
-		}
-	};
-
-	/** Asks which sections to export, then where to. */
-	exportFile = async () => {
-		errors.clear();
-
-		const sections = await pick({
-			title: 'Export',
-			message: 'Choose what to export.',
-			primaryAction: 'Export…',
-			secondaryAction: 'Cancel',
-			options: [section('subscriptions', 'Subscriptions', this.subscribed.length > 0)],
-		});
-
-		if (!sections) {
-			return;
-		}
-
-		try {
-			const path = await save({
-				title: 'Export',
-				defaultPath: 'rinse-m8.json',
-				filters: jsonFilters,
-			});
-
-			if (path) {
-				await invoke('export_file', {
-					path,
-					sections: Object.fromEntries(sections.map((key) => [key, true])),
-				});
-			}
-		} catch (e) {
-			errors.report(e);
-		}
-	};
 
 	init() {
 		invoke<Stored>('get_settings')

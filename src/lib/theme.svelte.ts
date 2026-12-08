@@ -104,6 +104,9 @@ class ThemeStore {
 		}
 	};
 
+	/** Whether `value` is a built-in theme or a custom theme found here, so it can be picked. */
+	has = (value: string) => isTheme(value) || this.custom.some((c) => c.value === value);
+
 	/** Stored even when it's the default, so a later change of default leaves an explicit pick alone. */
 	pick = (value: string) => {
 		const root = document.documentElement;

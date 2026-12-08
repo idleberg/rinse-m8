@@ -395,6 +395,14 @@ class Player {
 		}
 	};
 
+	/** Loves the imported `ids` not loved yet, after the existing loves. Nothing goes to Last.fm. */
+	addLoves = async (ids: string[]) => {
+		const store = await this.#ready;
+
+		this.lovedIds = [...new Set([...this.lovedIds, ...ids])];
+		await store.set('loved', $state.snapshot(this.lovedIds));
+	};
+
 	/** Whether Latest leaves the episode out: it was marked seen. Latest also leaves out `isOld` episodes. */
 	isSeen = (episode: Episode) => this.#seen.has(episode.id);
 
