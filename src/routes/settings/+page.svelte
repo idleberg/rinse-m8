@@ -8,6 +8,7 @@
 	import { errors } from '#lib/errors.svelte';
 	import { lastfm } from '#lib/lastfm.svelte';
 	import { type AutoDownloads, type ImageStyle, type PlayBehaviour, settings } from '#lib/settings.svelte';
+	import { filterSettings } from '#lib/settings-filter';
 	import { theme, themes } from '#lib/theme.svelte';
 	import { updates } from '#lib/updates.svelte';
 
@@ -77,10 +78,83 @@
 	getVersion().then((v) => {
 		version = v;
 	});
+
+	let query = $state('');
+	let nothingMatches = $state(false);
+
+	/** Hides the settings whose rendered text doesn't contain the query, and the sections left empty. Each setting is
+	 * a dt/dd pair. */
+	function applyFilter(groups: HTMLElement) {
+		const sections = [...groups.querySelectorAll('section')].map((section) => ({
+			section,
+			heading: section.querySelector('h2')?.textContent ?? '',
+			rows: [...section.querySelectorAll(':scope > dl > dt')].map((dt) => [dt, dt.nextElementSibling]) as HTMLElement[][],
+		}));
+
+		const visible = filterSettings(
+			sections.map(({ heading, rows }) => ({
+				heading,
+				settings: rows.map((parts) => parts.map((part) => part.textContent).join(' ')),
+			})),
+			query,
+		);
+
+		sections.forEach(({ section, rows }, i) => {
+			rows.forEach((parts, j) => {
+				for (const part of parts) {
+					part.hidden = !visible[i][j];
+				}
+			});
+
+			section.hidden = !visible[i].includes(true);
+		});
+
+		nothingMatches = !visible.flat().includes(true);
+		highlightMatches(groups);
+	}
+
+	/** Marks each match in the rendered text. A highlight, not `<mark>`, since Svelte owns the text nodes. */
+	function highlightMatches(groups: HTMLElement) {
+		const needle = query.toLowerCase();
+		const highlight = new Highlight();
+
+		if (needle) {
+			const walker = document.createTreeWalker(groups, NodeFilter.SHOW_TEXT);
+
+			for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+				const text = node.textContent?.toLowerCase() ?? '';
+
+				for (let at = text.indexOf(needle); at !== -1; at = text.indexOf(needle, at + needle.length)) {
+					const range = new Range();
+					range.setStart(node, at);
+					range.setEnd(node, at + needle.length);
+					highlight.add(range);
+				}
+			}
+		}
+
+		CSS.highlights.set('settings-filter', highlight);
+	}
+
+	/** Filters as the query changes, and again whenever the settings do, such as the Last.fm one appearing or custom
+	 * themes loading. Only text and elements are observed, so hiding them doesn't start it over. */
+	function filterGroups(groups: HTMLElement) {
+		applyFilter(groups);
+
+		const observer = new MutationObserver(() => applyFilter(groups));
+		observer.observe(groups, { childList: true, subtree: true, characterData: true });
+
+		return () => {
+			observer.disconnect();
+			CSS.highlights.delete('settings-filter');
+		};
+	}
 </script>
 
+<input type="search" spellcheck="false" bind:value={query} placeholder="Filter settings" aria-label="Filter settings" />
+
 <!-- One grid for all groups, so the labels share a column; the sections and lists are display: contents -->
-<div class="groups">
+<div class="groups" class:filtering={query} {@attach filterGroups}>
 	<section>
 		<h2>General</h2>
 		<dl>
@@ -267,6 +341,10 @@
 	</section>
 </div>
 
+{#if nothingMatches}
+	<p class="muted">No settings match</p>
+{/if}
+
 {#if version}
 	<footer>
 		Version {version}
@@ -295,6 +373,17 @@
 {/if}
 
 <style>
+	input[type='search'] {
+		width: 100%;
+		margin-bottom: 1rem;
+		text-transform: var(--case);
+	}
+
+	/* Form controls don't inherit text-transform */
+	input::placeholder {
+		text-transform: inherit;
+	}
+
 	.groups {
 		display: grid;
 		grid-template-columns: max-content 1fr;
@@ -317,7 +406,24 @@
 		text-transform: var(--case);
 	}
 
-	section:not(:first-child) h2 {
+	/* display: contents overrides the UA style for hidden. Global, since the filter sets it, not the markup */
+	.groups :global([hidden]) {
+		display: none;
+	}
+
+	/* WebKit paints a highlight only on selectable text, and paints whole text nodes if any of its ranges isn't */
+	.filtering {
+		-webkit-user-select: text;
+	}
+
+	/* Inverted like hovered select options, unless the theme sets a highlight */
+	:global(::highlight(settings-filter)) {
+		background-color: var(--highlight, var(--ink));
+		color: var(--on-highlight, var(--paper));
+	}
+
+	/* Separates a section from the visible one above it, so the first visible heading has no margin */
+	section:not([hidden]) ~ section h2 {
 		margin-top: 1rem;
 	}
 

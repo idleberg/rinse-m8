@@ -2,15 +2,12 @@ import process from 'node:process';
 import adapter from '@sveltejs/adapter-static';
 import { sveltekit } from '@sveltejs/kit/vite';
 import { marked } from 'marked';
-import { defineConfig } from 'vite';
+import { defineConfig, type Plugin } from 'vite';
 
 const host = process.env.TAURI_DEV_HOST;
 
-/**
- * Imported Markdown becomes its HTML at build time, so the converter stays out of the app bundle.
- * @type {import('vite').Plugin}
- */
-const markdown = {
+// Imported Markdown becomes its HTML at build time, so the converter stays out of the app bundle.
+const markdown: Plugin = {
 	name: 'markdown',
 	transform(code, id) {
 		if (id.endsWith('.md')) {
