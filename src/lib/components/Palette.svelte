@@ -4,6 +4,7 @@
 	import { downloads } from '#lib/downloads.svelte';
 	import { episodes } from '#lib/episodes.svelte';
 	import { errors } from '#lib/errors.svelte';
+	import { lastfm } from '#lib/lastfm.svelte';
 	import { openShow, openTab, tabs } from '#lib/navigation';
 	import { onOff, Palette, type PaletteCommand, playEntries, settingEntries, showEntries } from '#lib/palette';
 	import { player } from '#lib/player.svelte';
@@ -40,6 +41,9 @@
 		...settingEntries('Group by Show', onOff, settings.stored.groupByShow, (value) => settings.save('groupByShow', value)),
 		...settingEntries('Play Behaviour', playBehaviours, settings.stored.playBehaviour, (value) => settings.save('playBehaviour', value)),
 		...settingEntries('When Finished', onOff, settings.stored.clearPlayer, (value) => settings.save('clearPlayer', value)),
+		{ key: 'settings:clear-image-cache', text: 'Settings: Clear Image Cache', run: settings.clearImageCache },
+		...(settings.canResetFolder ? [{ key: 'settings:reset-download-folder', text: 'Settings: Reset Download Folder', run: settings.useDefaultFolder }] : []),
+		...(lastfm.account?.user ? [{ key: 'settings:disconnect-lastfm', text: 'Settings: Disconnect Last.fm', run: lastfm.disconnect }] : []),
 	]);
 
 	const results = $derived.by(() => {

@@ -93,12 +93,16 @@ class Settings {
 	defaultFolder = $state<string | null>(null);
 	/** Where downloads go: the stored folder, else the default one. */
 	folder = $derived(this.stored.downloadFolder ?? this.defaultFolder);
+	/** Whether a chosen folder could give way to the default one. */
+	canResetFolder = $derived(Boolean(this.stored.downloadFolder && this.defaultFolder));
 	/** Show slugs. */
 	subscribed = $derived(this.stored.subscriptions.map((s) => s.slug));
 	/** Show slugs, while their subscribe or unsubscribe runs. */
 	subscribing = $state<string[]>([]);
 	/** While an import subscribes to the file's shows. */
 	importing = $state(false);
+	/** In bytes, or null until measured. */
+	imageCacheSize = $state<number | null>(null);
 
 	// Arrow functions, so they can be passed as callbacks such as `onclick={settings.chooseFolder}`
 
@@ -146,6 +150,37 @@ class Settings {
 		try {
 			await invoke('set_settings', { patch: { downloadFolder: null } });
 			this.stored.downloadFolder = null;
+		} catch (e) {
+			errors.report(e);
+		}
+	};
+
+	/** Measured afresh each time the Settings view opens, since show views fill the cache. */
+	measureImageCache = () =>
+		invoke<number>('get_image_cache_size')
+			.then((size) => {
+				this.imageCacheSize = size;
+			})
+			.catch(errors.report);
+
+	/** Clears the cached show images once confirmed, keeping the old size if clearing fails. */
+	clearImageCache = async () => {
+		errors.clear();
+
+		if (
+			!(await confirm({
+				title: 'Clear Image Cache',
+				message: 'Clear the cached show images?',
+				primaryAction: 'Clear',
+				secondaryAction: 'Cancel',
+			}))
+		) {
+			return;
+		}
+
+		try {
+			await invoke('clear_image_cache');
+			this.imageCacheSize = 0;
 		} catch (e) {
 			errors.report(e);
 		}

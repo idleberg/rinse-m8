@@ -265,3 +265,38 @@ it('goes back to the default folder by storing none', async () => {
 	expect(settings.folder).toBe('/music/Rinse M8');
 	settings.defaultFolder = null;
 });
+
+it('keeps the image cache when clearing is cancelled', async () => {
+	settings.imageCacheSize = 5;
+
+	const clearing = settings.clearImageCache();
+
+	expect(confirmation.question?.title).toBe('Clear Image Cache');
+	confirmation.answer('secondary');
+	await clearing;
+	expect(calls.map(([command]) => command)).not.toContain('clear_image_cache');
+	expect(settings.imageCacheSize).toBe(5);
+});
+
+it('keeps the old image cache size when clearing fails', async () => {
+	settings.imageCacheSize = 5;
+	failing = 'clear_image_cache';
+
+	const clearing = settings.clearImageCache();
+
+	confirmation.answer('primary');
+	await clearing;
+	expect(settings.imageCacheSize).toBe(5);
+	expect(errors.message).toBe('saving failed');
+});
+
+it('clears the image cache once confirmed', async () => {
+	settings.imageCacheSize = 5;
+
+	const clearing = settings.clearImageCache();
+
+	confirmation.answer('primary');
+	await clearing;
+	expect(calls.map(([command]) => command)).toContain('clear_image_cache');
+	expect(settings.imageCacheSize).toBe(0);
+});

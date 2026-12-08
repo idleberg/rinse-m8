@@ -3,7 +3,6 @@
 	import { invoke } from '@tauri-apps/api/core';
 	import { openUrl, revealItemInDir } from '@tauri-apps/plugin-opener';
 	import ThemeToggle from '#lib/components/ThemeToggle.svelte';
-	import { confirm } from '#lib/confirm.svelte';
 	import type { ShowOrder } from '#lib/episodes';
 	import { errors } from '#lib/errors.svelte';
 	import { lastfm } from '#lib/lastfm.svelte';
@@ -24,31 +23,7 @@
 	const bytesPerMegabyte = 1e6;
 	const megabytes = new Intl.NumberFormat(undefined, { style: 'unit', unit: 'megabyte', maximumFractionDigits: 1, maximumSignificantDigits: 1, roundingPriority: 'morePrecision' });
 
-	/** In bytes, or null until it has loaded. Measured afresh each time the view opens, since show views fill the
-	 * cache. */
-	let imageCacheSize = $state<number | null>(null);
-
-	invoke<number>('get_image_cache_size')
-		.then((size) => {
-			imageCacheSize = size;
-		})
-		.catch(errors.report);
-
-	/** Keeps the old size showing if clearing fails. */
-	async function clearImageCache() {
-		errors.clear();
-
-		if (!(await confirm({ title: 'Clear Image Cache', message: 'Clear the cached show images?', primaryAction: 'Clear', secondaryAction: 'Cancel' }))) {
-			return;
-		}
-
-		try {
-			await invoke('clear_image_cache');
-			imageCacheSize = 0;
-		} catch (e) {
-			errors.report(e);
-		}
-	}
+	settings.measureImageCache();
 
 	// Listed afresh each time the view opens, so a theme folder added since shows up
 	theme.load();
@@ -241,12 +216,12 @@
 			</dd>
 			<dt>Image cache</dt>
 			<dd>
-				{#if imageCacheSize}
-					{megabytes.format(imageCacheSize / bytesPerMegabyte)}
-				{:else if imageCacheSize === 0}
+				{#if settings.imageCacheSize}
+					{megabytes.format(settings.imageCacheSize / bytesPerMegabyte)}
+				{:else if settings.imageCacheSize === 0}
 					<span class="muted">Empty</span>
 				{/if}
-				<button type="button" class="destructive" onclick={clearImageCache} disabled={!imageCacheSize}>Clear</button>
+				<button type="button" class="destructive" onclick={settings.clearImageCache} disabled={!settings.imageCacheSize}>Clear</button>
 			</dd>
 		</dl>
 	</section>
@@ -264,7 +239,7 @@
 					<span class="muted">(default)</span>
 				{/if}
 				<button type="button" onclick={settings.chooseFolder}>Change…</button>
-				{#if settings.stored.downloadFolder && settings.defaultFolder}
+				{#if settings.canResetFolder}
 					<button type="button" class="destructive" onclick={settings.useDefaultFolder}>Reset to default</button>
 				{/if}
 			</dd>
