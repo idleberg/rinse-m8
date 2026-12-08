@@ -48,7 +48,7 @@ run = "cargo run --example seed_last_aired"
 
 [tasks.checks]
 description = "Run all checks"
-depends = ["biome", "check", "check:tauri", "test", "format:check", "lint"]
+depends = ["biome", "check", "check:tauri", "test", "test:rust", "format:check", "lint"]
 
 [tasks.biome]
 description = "Lint and check formatting of the frontend with Biome"
@@ -65,6 +65,11 @@ run = "bun scripts/check-tauri-versions.ts"
 [tasks.test]
 description = "Run the frontend unit tests"
 run = "bun test"
+
+[tasks."test:rust"]
+description = "Run the Rust unit tests"
+dir = "src-tauri"
+run = "cargo test"
 
 [tasks.format]
 description = "Format Rust code"

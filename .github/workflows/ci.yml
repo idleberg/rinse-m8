@@ -20,3 +20,36 @@ jobs:
 
       - name: Biome
         run: biome ci .
+
+  # macOS rather than Linux, so the Tauri crates build without the webkit packages.
+  test:
+    runs-on: macos-latest
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # hk and pkl are for mise's postinstall hook; cargo-xwin is skipped, as in release.yml.
+      - name: Set up mise
+        uses: jdx/mise-action@9b200bcecbfd6303e69a4a261b2e09e3757440a7 # v5.2.0
+        with:
+          install_args: bun hk node pkl rust
+
+      - name: Cache Rust build
+        uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
+        with:
+          workspaces: src-tauri
+
+      - name: Install frontend dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Frontend tests
+        run: bun test
+
+      # Tauri's context macro needs the built frontend in build/ to compile.
+      - name: Build frontend
+        run: bun run build
+
+      # Called directly: `mise run` would also install cargo-xwin.
+      - name: Rust tests
+        working-directory: src-tauri
+        run: cargo test
