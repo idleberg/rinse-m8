@@ -222,8 +222,8 @@ describe('play entries', () => {
 		);
 
 		expect(plays.map((entry) => entry.text)).toEqual([
-			'Play: Hessle Audio · Pangaea · 2026/11/02',
-			'Play: Swamp 81 · 2026/11/09',
+			'Play: Hessle Audio Pangaea 2026/11/02',
+			'Play: Swamp 81 2026/11/09',
 		]);
 
 		plays[1]?.run();
@@ -243,7 +243,7 @@ it('narrows to one episode by part of its show title and its date', () => {
 		),
 	]);
 
-	expect(texts(palette, 'hessle 2026/11/09')).toEqual(['Play: Hessle Audio · 2026/11/09']);
+	expect(texts(palette, 'hessle 2026/11/09')).toEqual(['Play: Hessle Audio 2026/11/09']);
 });
 
 describe('setting entries', () => {

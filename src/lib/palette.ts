@@ -180,7 +180,7 @@ export function playEntries(
 		)
 		.map((episode) => ({
 			key: `play:${episode.id}`,
-			text: `Play: ${[episode.showTitle, episode.displayTitle, formatDate(episode.date)].filter(Boolean).join(' · ')}`,
+			text: `Play: ${[episode.showTitle, episode.displayTitle, formatDate(episode.date)].filter(Boolean).join(' ')}`,
 			run: () => play(episode),
 		}));
 }

@@ -4,7 +4,7 @@
 	import { prefersReducedMotion } from 'svelte/motion';
 	import Flyout from '#lib/components/Flyout.svelte';
 	import { downloads } from '#lib/downloads.svelte';
-	import { episodeLabel, formatDate } from '#lib/episodes';
+	import { formatDate } from '#lib/episodes';
 	import { errors } from '#lib/errors.svelte';
 	import { formatTime, type Repeat, volumeBars, wheelNotch, wheelVolume } from '#lib/listen';
 	import { player } from '#lib/player.svelte';
@@ -33,7 +33,7 @@
 			return '';
 		}
 
-		return layout === 'tab' ? [episode.displayTitle, formatDate(episode.date)].filter(Boolean).join(' – ') : episodeLabel(episode);
+		return [layout === 'bar' && episode.showTitle, episode.displayTitle, formatDate(episode.date)].filter(Boolean).join(' ');
 	});
 
 	let box: HTMLElement | undefined = $state();
