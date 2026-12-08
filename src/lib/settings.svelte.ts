@@ -65,6 +65,16 @@ export const playBehaviours: Options<PlayBehaviour> = [
 	['queue', 'Always queue'],
 ];
 
+/** In hours. */
+// biome-ignore lint/style/noMagicNumbers: the list is the menu's choices
+export const updateIntervals = [1, 6, 12, 24, 48];
+/** In hours. */
+// biome-ignore lint/style/noMagicNumbers: the list is the menu's choices
+export const appUpdateIntervals = [1, 6, 24];
+/** In weeks, where 0 is never. */
+// biome-ignore lint/style/noMagicNumbers: the list is the menu's choices
+export const seenAfterWeeks = [0, 1, 2, 4, 8, 12];
+
 /** The settings the Settings view saves one at a time, which an export file carries to another machine. */
 export const portable = [
 	'autoDownloads',

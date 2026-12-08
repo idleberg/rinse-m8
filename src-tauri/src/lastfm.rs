@@ -382,7 +382,7 @@ async fn call(method: &str, params: &[(&str, &str)]) -> Result<String, String> {
     params.push(("api_sig", &signature));
     params.push(("format", "json"));
 
-    reqwest::Client::new()
+    crate::rinse::HTTP
         .post(API)
         .form(&params)
         .send()

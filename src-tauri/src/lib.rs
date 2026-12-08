@@ -294,13 +294,7 @@ async fn get_previous_downloads(app: tauri::AppHandle) -> Result<Vec<PreviousDow
         .unwrap_or_else(|e| e.into_inner())
         .downloaded
         .clone();
-    let cache = app
-        .store("episodes.json")
-        .map_err(|e| e.to_string())?
-        .values()
-        .into_iter()
-        .filter_map(|v| serde_json::from_value(v).ok())
-        .collect();
+    let cache = load_episodes(&app)?;
 
     Ok(rinse::previous_downloads(&downloaded, cache)
         .into_iter()

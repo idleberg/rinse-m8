@@ -236,6 +236,13 @@ it('saves nothing from a settings section with a malformed value', async () => {
 	expect(calls.map(([command]) => command)).not.toContain('set_settings');
 	expect(settings.stored.showOrder).toBe('alphabetical');
 
+	// An interval the menus don't offer, which would wrap `setInterval`'s delay round to 0
+	file = { version: 1, settings: { showOrder: 'subscribed', appUpdateInterval: 600 } };
+	await confirmWith(transfer.importFile);
+
+	expect(errors.message).toContain('appUpdateInterval 600');
+	expect(calls.map(([command]) => command)).not.toContain('set_settings');
+
 	// One the backend rejects
 	failing = 'set_settings';
 	file = { version: 1, settings: { showOrder: 'sideways', theme: 'swizz', appearance: 'light' } };

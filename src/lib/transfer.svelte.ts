@@ -6,7 +6,14 @@ import type { Episode } from './episodes';
 import { episodes } from './episodes.svelte';
 import { errors } from './errors.svelte';
 import { player } from './player.svelte';
-import { portable, type Stored, settings } from './settings.svelte';
+import {
+	appUpdateIntervals,
+	portable,
+	type Stored,
+	seenAfterWeeks,
+	settings,
+	updateIntervals,
+} from './settings.svelte';
 import { theme } from './theme.svelte';
 
 const jsonFilters = [{ name: 'JSON', extensions: ['json'] }];
@@ -161,6 +168,20 @@ async function importSettings(file: Record<string, unknown>) {
 
 	if (value !== undefined && value !== null && value !== 'light' && value !== 'dark') {
 		throw new Error(`unsupported appearance ${JSON.stringify(value)}`);
+	}
+
+	// The backend only checks these are whole numbers, and a huge interval wraps `setInterval`'s delay round to 0.
+	// 0 checks for app updates only at launch, which older versions offered.
+	const choices = {
+		updateInterval: updateIntervals,
+		appUpdateInterval: [0, ...appUpdateIntervals],
+		seenAfter: seenAfterWeeks,
+	};
+
+	for (const [key, allowed] of Object.entries(choices)) {
+		if (Object.hasOwn(file, key) && !allowed.includes(file[key] as number)) {
+			throw new Error(`unsupported ${key} ${JSON.stringify(file[key])}`);
+		}
 	}
 
 	// The backend checks the rest before it saves any

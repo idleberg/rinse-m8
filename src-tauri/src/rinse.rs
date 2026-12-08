@@ -6,6 +6,7 @@ use reqwest::StatusCode;
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::path::{Path, PathBuf};
+use std::sync::LazyLock;
 use tokio::fs::OpenOptions;
 use tokio::io::AsyncWriteExt;
 
@@ -359,7 +360,22 @@ pub fn parse_export(json: &str) -> Result<Export, String> {
         return Err(format!("unsupported file version {version}"));
     }
 
-    serde_json::from_value(file).map_err(|e| e.to_string())
+    let export: Export = serde_json::from_value(file).map_err(|e| e.to_string())?;
+
+    // Both go into a download's file name, so a shared file mustn't steer it out of the download folder
+    for episode in export.favourites.iter().flatten() {
+        let safe_id = !episode.id.is_empty()
+            && episode
+                .id
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_');
+
+        if !safe_id || NaiveDate::parse_from_str(&episode.date, "%Y-%m-%d").is_err() {
+            return Err(format!("malformed favourite {:?}", episode.id));
+        }
+    }
+
+    Ok(export)
 }
 
 /// The available episodes of subscribed shows that haven't been seen, i.e. the ones to notify about.
@@ -850,30 +866,36 @@ pub async fn fetch_show(slug: &str) -> Result<ShowPage, String> {
     map_show(&json).map_err(|e| e.to_string())
 }
 
-/// Every show Rinse lists, walking the index one page at a time until an empty page. Any failed page fails the
-/// whole walk, so a partial directory is never returned.
+/// Every show Rinse lists, walking the index one page at a time until a page adds no new show, which an empty page
+/// and an API that repeats its last page past the end both do. Any failed page fails the whole walk, so a partial
+/// directory is never returned.
 pub async fn fetch_show_directory() -> Result<Vec<DirectoryShow>, String> {
     let mut shows = Vec::new();
+    // A show added mid-walk shifts later pages, repeating a show the list keys by slug
+    let mut slugs = BTreeSet::new();
 
     // `offset` is a page index, not an item offset
     for page in 0.. {
         let url = format!("https://www.rinse.fm/api/query/v1/shows/filter?offset={page}");
         let entries = map_show_index(&fetch_text(&url).await?).map_err(|e| e.to_string())?;
+        let before = shows.len();
 
-        if entries.is_empty() {
+        shows.extend(
+            entries
+                .into_iter()
+                .filter(|show| slugs.insert(show.slug.clone())),
+        );
+
+        if shows.len() == before {
             break;
         }
-
-        shows.extend(entries);
     }
-
-    // A show added mid-walk shifts later pages, repeating a show the list keys by slug
-    let mut slugs = BTreeSet::new();
-
-    shows.retain(|show| slugs.insert(show.slug.clone()));
 
     Ok(shows)
 }
+
+/// One client for every request, Last.fm's included, so requests to one host reuse its connection.
+pub static HTTP: LazyLock<reqwest::Client> = LazyLock::new(reqwest::Client::new);
 
 const IMAGE_BASE: &str = "https://rinse-platform-assets.s3.amazonaws.com/images";
 
@@ -897,7 +919,9 @@ pub async fn cached_image(name: &str, cache: &Path) -> Result<Vec<u8>, String> {
         return Ok(bytes);
     }
 
-    let bytes = reqwest::get(format!("{IMAGE_BASE}/{name}"))
+    let bytes = HTTP
+        .get(format!("{IMAGE_BASE}/{name}"))
+        .send()
         .await
         .and_then(|r| r.error_for_status())
         .map_err(|e| e.to_string())?
@@ -1251,7 +1275,8 @@ async fn fetch_episodes(url: &str) -> Result<Vec<Episode>, String> {
 }
 
 async fn fetch_text(url: &str) -> Result<String, String> {
-    reqwest::get(url)
+    HTTP.get(url)
+        .send()
         .await
         .and_then(|r| r.error_for_status())
         .map_err(|e| e.to_string())?
@@ -1264,7 +1289,7 @@ async fn fetch_text(url: &str) -> Result<String, String> {
 /// but 404, so only a missing file hides an episode.
 pub async fn check_mp3(episode: &Episode) -> Option<bool> {
     let url = episode.mp3.as_deref()?;
-    let response = reqwest::Client::new()
+    let response = HTTP
         .head(url)
         .timeout(std::time::Duration::from_secs(10))
         .send()
@@ -1378,7 +1403,7 @@ pub fn part_path(episode: &Episode, folder: &Path) -> PathBuf {
 
 /// Requests the file from byte `offset` on, or all of it when that's zero.
 async fn request(url: &str, offset: u64) -> Result<reqwest::Response, String> {
-    let mut builder = reqwest::Client::new().get(url);
+    let mut builder = HTTP.get(url);
 
     if offset > 0 {
         builder = builder.header(RANGE, format!("bytes={offset}-"));
@@ -2443,6 +2468,24 @@ mod tests {
     #[test]
     fn parsing_an_export_rejects_a_malformed_favourite() {
         assert!(parse_export(r#"{"version": 1, "favourites": [{"id": "a"}]}"#).is_err());
+    }
+
+    #[test]
+    fn parsing_an_export_rejects_a_favourite_that_would_leave_the_download_folder() {
+        let file = |id: &str, date: &str| {
+            let favourite = Episode {
+                id: id.into(),
+                date: date.into(),
+                ..episode("2318258")
+            };
+
+            serde_json::json!({"version": 1, "favourites": [favourite]}).to_string()
+        };
+
+        assert!(parse_export(&file("2318258", "2026-10-29")).is_ok());
+        assert!(parse_export(&file("2318258", r"\..\..\AppData\x")).is_err());
+        assert!(parse_export(&file(r"..\x", "2026-10-29")).is_err());
+        assert!(parse_export(&file("", "2026-10-29")).is_err());
     }
 
     #[test]
