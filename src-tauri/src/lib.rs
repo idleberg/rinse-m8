@@ -844,8 +844,7 @@ fn sync_tray(app: &tauri::AppHandle, enable: bool) -> Result<(), String> {
 
     // macOS opens the menu on left-click, Windows and Linux show the window and keep the menu on right-click
     TrayIconBuilder::with_id("main")
-        .icon(icon)
-        .icon_as_template(true)
+        .icon_templated(icon)
         .tooltip("Rinse M8")
         .menu(&menu)
         .show_menu_on_left_click(cfg!(target_os = "macos"))
