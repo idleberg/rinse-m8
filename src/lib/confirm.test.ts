@@ -1,7 +1,7 @@
 /// <reference types="bun" />
 
 import { expect, test as it } from 'bun:test';
-import { choose, confirm, confirmation } from './confirm.svelte';
+import { choose, confirm, confirmation, pick } from './confirm.svelte';
 
 const question = {
 	title: 'Clear Queue',
@@ -46,4 +46,28 @@ it('tells the secondary action apart from dismissing', async () => {
 
 	confirmation.answer();
 	expect(await dismissed).toBeUndefined();
+});
+
+it('picks the ticked options when the primary action closes the dialog', async () => {
+	const sections = {
+		...question,
+		options: [
+			{ key: 'subscriptions', label: 'Subscriptions', checked: true },
+			{ key: 'favourites', label: 'Favourites', checked: true },
+		],
+	};
+	const picked = pick(sections);
+
+	// Unticks Subscriptions, as its checkbox would
+	for (const option of confirmation.question?.options ?? []) {
+		option.checked = option.key === 'favourites';
+	}
+
+	confirmation.answer('primary');
+	expect(await picked).toEqual(['favourites']);
+
+	const cancelled = pick(sections);
+
+	confirmation.answer('secondary');
+	expect(await cancelled).toBeUndefined();
 });

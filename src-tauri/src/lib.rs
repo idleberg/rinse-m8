@@ -1015,29 +1015,38 @@ fn set_auto_download(
     })
 }
 
+/// Writes the ticked sections to an export file at `path`.
 #[tauri::command]
-fn export_subscriptions(app: tauri::AppHandle, path: PathBuf) -> Result<(), String> {
-    let subscriptions = load_settings(&app, serde_json::Map::new())?.subscriptions;
-
-    std::fs::write(path, rinse::export_subscriptions(&subscriptions)?).map_err(|e| e.to_string())
-}
-
-/// Subscribes to the file's shows that aren't subscribed yet, one at a time, stopping at the first that fails.
-/// The ones before it stay subscribed, so importing again picks up where it stopped.
-#[tauri::command]
-async fn import_subscriptions(
+fn export_file(
     app: tauri::AppHandle,
     path: PathBuf,
+    sections: rinse::Sections,
+) -> Result<(), String> {
+    let settings = load_settings(&app, serde_json::Map::new())?;
+
+    std::fs::write(path, rinse::export(&settings, sections)?).map_err(|e| e.to_string())
+}
+
+/// The export file at `path`, for the Import dialog to list its sections.
+#[tauri::command]
+fn read_export(path: PathBuf) -> Result<rinse::Export, String> {
+    rinse::parse_export(&std::fs::read_to_string(path).map_err(|e| e.to_string())?)
+}
+
+/// Applies the sections `file` holds. Subscriptions flag their shows for auto-download, then subscribe to the shows
+/// that aren't subscribed yet, one at a time, stopping at the first that fails. The ones before it stay subscribed, so
+/// importing again picks up where it stopped.
+#[tauri::command]
+async fn import_file(
+    app: tauri::AppHandle,
+    file: rinse::Export,
 ) -> Result<rinse::Settings, String> {
-    let json = std::fs::read_to_string(path).map_err(|e| e.to_string())?;
-    let imported = rinse::parse_subscriptions(&json)?;
-    let mut settings = load_settings(&app, serde_json::Map::new())?;
+    let mut pending = Vec::new();
+    let mut settings = update_settings(&app, |s| {
+        pending = s.import_subscriptions(file.subscriptions.unwrap_or_default());
+    })?;
 
-    for show in imported {
-        if settings.subscriptions.iter().any(|s| s.slug == show.slug) {
-            continue;
-        }
-
+    for show in pending {
         settings = subscribe(app.clone(), show.slug, show.title.clone())
             .await
             .map_err(|e| format!("importing {} failed: {e}", show.title))?;
@@ -1457,8 +1466,9 @@ pub fn run() {
             subscribe,
             unsubscribe,
             set_auto_download,
-            export_subscriptions,
-            import_subscriptions,
+            export_file,
+            read_export,
+            import_file,
             get_show_directory,
             get_recommended_shows,
             take_opened_link

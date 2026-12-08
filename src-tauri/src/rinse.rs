@@ -114,7 +114,7 @@ pub struct Settings {
     /// older versions keep reading their own `autoDownload` boolean.
     pub auto_downloads: AutoDownloads,
     /// Slugs of the shows enabled for auto-download while `auto_downloads` is `Selected`. Kept apart from
-    /// `subscriptions`, like `seen`, so an unsubscribe keeps them and the export format stays the same.
+    /// `subscriptions`, like `seen`, so an unsubscribe keeps them.
     pub auto_download_shows: BTreeSet<String>,
     /// Whether new downloads go into a folder named after their show inside `download_folder`.
     pub group_by_show: bool,
@@ -246,6 +246,26 @@ impl Settings {
         self.subscriptions.retain(|s| s.slug != slug);
     }
 
+    /// Enables auto-download for the `imported` shows that carry it and returns the ones not yet subscribed, in file
+    /// order. The flags are kept apart from subscriptions, so they're set even when subscribing to their show fails.
+    pub fn import_subscriptions(
+        &mut self,
+        imported: Vec<ExportedSubscription>,
+    ) -> Vec<Subscription> {
+        self.auto_download_shows.extend(
+            imported
+                .iter()
+                .filter(|s| s.auto_download)
+                .map(|s| s.show.slug.clone()),
+        );
+
+        imported
+            .into_iter()
+            .map(|s| s.show)
+            .filter(|show| !self.subscriptions.iter().any(|s| s.slug == show.slug))
+            .collect()
+    }
+
     /// Where downloads go: the chosen folder, else the default one, if any.
     pub fn folder(&self) -> Option<&Path> {
         self.download_folder
@@ -265,20 +285,58 @@ impl Settings {
     }
 }
 
-/// The major version of the exported subscriptions file. Bump it only for changes older apps can't read.
-const SUBSCRIPTIONS_VERSION: u32 = 1;
+/// The major version of the export file. Bump it only for changes older apps can't read.
+const EXPORT_VERSION: u32 = 1;
 
-/// The subscriptions as an exported file.
-pub fn export_subscriptions(subscriptions: &[Subscription]) -> Result<String, String> {
-    serde_json::to_string_pretty(&serde_json::json!({
-        "version": SUBSCRIPTIONS_VERSION,
-        "subscriptions": subscriptions,
-    }))
+/// An export file. A section the file lacks is None: one left unticked on export, or newer than the app that wrote it.
+#[derive(Debug, Serialize, Deserialize)]
+pub struct Export {
+    /// Always `EXPORT_VERSION`, as `parse_export` checks.
+    pub version: u32,
+    /// Every subscribed show, in subscription order.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub subscriptions: Option<Vec<ExportedSubscription>>,
+}
+
+/// A subscribed show in an export file.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ExportedSubscription {
+    #[serde(flatten)]
+    pub show: Subscription,
+    /// Whether the show is enabled for auto-download. Written only when it is, as older files lack it.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub auto_download: bool,
+}
+
+/// The sections ticked in the Export dialog.
+#[derive(Debug, Deserialize)]
+pub struct Sections {
+    pub subscriptions: bool,
+}
+
+/// The ticked sections of `settings` as an export file.
+pub fn export(settings: &Settings, sections: Sections) -> Result<String, String> {
+    let subscriptions = sections.subscriptions.then(|| {
+        settings
+            .subscriptions
+            .iter()
+            .map(|show| ExportedSubscription {
+                show: show.clone(),
+                auto_download: settings.auto_download_shows.contains(&show.slug),
+            })
+            .collect()
+    });
+
+    serde_json::to_string_pretty(&Export {
+        version: EXPORT_VERSION,
+        subscriptions,
+    })
     .map_err(|e| e.to_string())
 }
 
-/// The subscriptions in an exported file. The version is checked first, so a newer format fails on it, not on its shape.
-pub fn parse_subscriptions(json: &str) -> Result<Vec<Subscription>, String> {
+/// An export file. The version is checked first, so a newer format fails on it, not on its shape.
+pub fn parse_export(json: &str) -> Result<Export, String> {
     let file: serde_json::Value = serde_json::from_str(json).map_err(|e| e.to_string())?;
     let version = &file["version"];
 
@@ -286,11 +344,11 @@ pub fn parse_subscriptions(json: &str) -> Result<Vec<Subscription>, String> {
         return Err("the file has no version".into());
     }
 
-    if *version != SUBSCRIPTIONS_VERSION {
+    if *version != EXPORT_VERSION {
         return Err(format!("unsupported file version {version}"));
     }
 
-    serde_json::from_value(file["subscriptions"].clone()).map_err(|e| e.to_string())
+    serde_json::from_value(file).map_err(|e| e.to_string())
 }
 
 /// The available episodes of subscribed shows that haven't been seen, i.e. the ones to notify about.
@@ -2227,39 +2285,106 @@ mod tests {
         assert!(settings.auto_download_shows.contains("dubquake-records"));
     }
 
-    #[test]
-    fn exported_subscriptions_parse_back() {
-        let subscriptions = vec![Subscription {
-            slug: "dubquake-records".into(),
-            title: "Dubquake Records".into(),
-        }];
+    fn dubquake_settings() -> Settings {
+        let mut settings = Settings::default();
 
-        let json = export_subscriptions(&subscriptions).unwrap();
+        settings.subscribe("dubquake-records", "Dubquake Records", &[]);
+        settings.subscribe("hessle-audio", "Hessle Audio", &[]);
+        settings.auto_download_shows.insert("hessle-audio".into());
+
+        settings
+    }
+
+    #[test]
+    fn exported_subscriptions_parse_back_with_their_auto_download_flag() {
+        let json = export(
+            &dubquake_settings(),
+            Sections {
+                subscriptions: true,
+            },
+        )
+        .unwrap();
 
         assert!(json.contains(r#""version": 1"#));
-        assert_eq!(parse_subscriptions(&json).unwrap(), subscriptions);
-    }
+        assert_eq!(json.matches("autoDownload").count(), 1, "{json}");
 
-    #[test]
-    fn parsing_subscriptions_rejects_other_major_versions() {
-        let error = parse_subscriptions(r#"{"version": 2, "subscriptions": []}"#).unwrap_err();
-
-        assert!(error.contains('2'), "{error}");
-        assert!(parse_subscriptions(r#"{"subscriptions": []}"#).is_err());
-        assert!(parse_subscriptions("not json").is_err());
-    }
-
-    #[test]
-    fn parsing_subscriptions_ignores_unknown_fields() {
-        let json = r#"{"version": 1, "exported": "2026-11-02", "subscriptions": [{"slug": "a", "title": "A", "image": "x"}]}"#;
+        let shows = parse_export(&json).unwrap().subscriptions.unwrap();
 
         assert_eq!(
-            parse_subscriptions(json).unwrap(),
-            [Subscription {
+            shows
+                .iter()
+                .map(|s| (s.show.slug.as_str(), s.auto_download))
+                .collect::<Vec<_>>(),
+            [("dubquake-records", false), ("hessle-audio", true)]
+        );
+    }
+
+    #[test]
+    fn an_unticked_section_is_left_out_of_the_export() {
+        let json = export(
+            &dubquake_settings(),
+            Sections {
+                subscriptions: false,
+            },
+        )
+        .unwrap();
+
+        assert!(!json.contains("subscriptions"), "{json}");
+        assert!(parse_export(&json).unwrap().subscriptions.is_none());
+    }
+
+    #[test]
+    fn parsing_an_export_rejects_other_major_versions() {
+        let error = parse_export(r#"{"version": 2, "subscriptions": []}"#).unwrap_err();
+
+        assert!(error.contains('2'), "{error}");
+        assert!(parse_export(r#"{"subscriptions": []}"#).is_err());
+        assert!(parse_export("not json").is_err());
+    }
+
+    #[test]
+    fn parsing_an_export_reads_files_of_older_versions() {
+        let json = r#"{"version": 1, "exported": "2026-11-02", "subscriptions": [{"slug": "a", "title": "A", "image": "x"}]}"#;
+        let shows = parse_export(json).unwrap().subscriptions.unwrap();
+
+        assert_eq!(shows.len(), 1);
+        assert_eq!(
+            shows[0].show,
+            Subscription {
                 slug: "a".into(),
                 title: "A".into(),
-            }]
+            }
         );
+        assert!(!shows[0].auto_download);
+    }
+
+    #[test]
+    fn importing_subscriptions_flags_shows_and_returns_the_ones_to_subscribe_to() {
+        let mut settings = dubquake_settings();
+        let file = parse_export(
+            r#"{"version": 1, "subscriptions": [
+                {"slug": "dubquake-records", "title": "Dubquake Records", "autoDownload": true},
+                {"slug": "swing-ting", "title": "Swing Ting"},
+                {"slug": "keysound", "title": "Keysound", "autoDownload": true}
+            ]}"#,
+        )
+        .unwrap();
+
+        let pending = settings.import_subscriptions(file.subscriptions.unwrap());
+
+        assert_eq!(
+            pending.iter().map(|s| s.slug.as_str()).collect::<Vec<_>>(),
+            ["swing-ting", "keysound"]
+        );
+        assert_eq!(
+            settings.auto_download_shows,
+            BTreeSet::from([
+                "dubquake-records".into(),
+                "hessle-audio".into(),
+                "keysound".into()
+            ])
+        );
+        assert_eq!(settings.subscriptions.len(), 2);
     }
 
     #[test]

@@ -208,8 +208,8 @@
 			</dd>
 			<dt>Subscriptions</dt>
 			<dd>
-				<button type="button" onclick={settings.importSubscriptions} disabled={settings.importing}>Import…</button>
-				<button type="button" onclick={settings.exportSubscriptions} disabled={settings.importing || settings.subscribed.length === 0}>Export…</button>
+				<button type="button" onclick={settings.importFile} disabled={settings.importing}>Import…</button>
+				<button type="button" onclick={settings.exportFile} disabled={settings.importing}>Export…</button>
 				{#if settings.importing}
 					<span class="muted">importing…</span>
 				{/if}

@@ -54,10 +54,20 @@
 			<h2 id="{id}-title">{confirmation.question?.title}</h2>
 			<button type="submit" class="plain dialog-close" value="cancel" aria-label="Close">[×]</button>
 		</header>
-		<p class="dialog-body">{confirmation.question?.message}</p>
+		<div class="dialog-body">
+			<p>{confirmation.question?.message}</p>
+			{#each confirmation.question?.options ?? [] as option (option.key)}
+				<label><input type="checkbox" bind:checked={option.checked} disabled={option.disabled} /> {option.label}</label>
+			{/each}
+		</div>
 		<footer>
 			<button type="submit" value="secondary" bind:this={secondary}>{confirmation.question?.secondaryAction}</button>
-			<button type="submit" value="primary" aria-label={confirmation.question?.primaryName}>
+			<button
+				type="submit"
+				value="primary"
+				aria-label={confirmation.question?.primaryName}
+				disabled={confirmation.question?.options?.every((o) => !o.checked)}
+			>
 				{confirmation.question?.primaryAction}
 			</button>
 		</footer>
@@ -74,7 +84,7 @@
 
 	/* A line between the parts */
 	header,
-	p {
+	.dialog-body {
 		background: linear-gradient(currentColor, currentColor) left bottom / 100% 1px no-repeat;
 	}
 
@@ -93,9 +103,20 @@
 		text-transform: var(--case);
 	}
 
+	.dialog-body {
+		padding: 1rem 1ch;
+	}
+
 	p {
 		margin: 0;
-		padding: 1rem 1ch;
+	}
+
+	label {
+		display: block;
+	}
+
+	p + label {
+		margin-top: 0.5rem;
 	}
 
 	footer {
