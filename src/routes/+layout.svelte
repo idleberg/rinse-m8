@@ -4,6 +4,7 @@
 	import { getCurrentWindow } from '@tauri-apps/api/window';
 	import ConfirmDialog from '#lib/components/ConfirmDialog.svelte';
 	import DownloadStatus from '#lib/components/DownloadStatus.svelte';
+	import Palette from '#lib/components/Palette.svelte';
 	import Player from '#lib/components/Player.svelte';
 	import UpdateBanner from '#lib/components/UpdateBanner.svelte';
 	import WhatsNew from '#lib/components/WhatsNew.svelte';
@@ -15,7 +16,7 @@
 	import { filters } from '#lib/filters.svelte';
 	import { lastfm } from '#lib/lastfm.svelte';
 	import { findLatest } from '#lib/latest.svelte';
-	import { openShow } from '#lib/navigation';
+	import { openShow, openTab, tabs } from '#lib/navigation';
 	import { player } from '#lib/player.svelte';
 	import { settings } from '#lib/settings.svelte';
 	import { theme } from '#lib/theme.svelte';
@@ -37,16 +38,6 @@
 
 	/** Each page's scroll position as it was left, by URL */
 	const scrolled = new Map<string, number>();
-
-	const tabs = [
-		['/', 'My Shows'],
-		['/player', 'Player'],
-		['/schedule', 'Schedule'],
-		['/shows', 'Shows'],
-		['/downloads', 'Downloads'],
-		['/favs', 'Favs'],
-		['/settings', 'Settings'],
-	] as const;
 
 	errors.init();
 	theme.load();
@@ -152,7 +143,7 @@
 			aria-current={pathname === path ? 'page' : undefined}
 			aria-label={path === '/favs' ? label : undefined}
 			title={path === '/favs' ? label : undefined}
-			onclick={() => pathname !== path && goto(path, { reset: false })}
+			onclick={() => openTab(path)}
 		>
 			{#if path === '/favs'}
 				<svg viewBox="0 0 16 16" data-icon="heart" aria-hidden="true">
@@ -195,6 +186,8 @@
 </div>
 
 <ConfirmDialog />
+
+<Palette />
 
 <WhatsNew />
 

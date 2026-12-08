@@ -1,0 +1,218 @@
+<script lang="ts">
+	import { errors } from '#lib/errors.svelte';
+	import { openTab, tabs } from '#lib/navigation';
+	import { Palette, type PaletteCommand } from '#lib/palette';
+	import { player } from '#lib/player.svelte';
+
+	const id = $props.id();
+
+	const tabEntries: PaletteCommand[] = tabs.map(([path, label]) => ({ key: `tab:${path}`, text: `Tab: ${label}`, run: () => openTab(path) }));
+
+	const palette = new Palette(tabEntries);
+
+	let dialog: HTMLDialogElement;
+	let input = $state('');
+	let active = $state(0);
+
+	/** Bumped after each pick, which reorders the recent and learned picks. */
+	let picks = $state(0);
+
+	const results = $derived.by(() => {
+		// biome-ignore lint/suspicious/noUnusedExpressions: read so the results follow a pick
+		picks;
+
+		// ponytail: the matcher gets every entry again on each keystroke, cheap while there are few; set it only when
+		// the entries change once there are many
+		palette.entries = [...tabEntries, ...player.commands];
+
+		return palette.search(input);
+	});
+
+	function open() {
+		input = '';
+		active = 0;
+		dialog.showModal();
+	}
+
+	/** Closes first, so focus is back where it was before the entry opens a dialog or another page. Remembers what was
+	 * picked for what was typed. */
+	async function pick(index: number) {
+		const result = results[index];
+
+		if (!result) {
+			return;
+		}
+
+		dialog.close();
+		palette.pick(input, result.entry);
+		picks += 1;
+
+		try {
+			await result.entry.run();
+		} catch (e) {
+			errors.report(e);
+		}
+	}
+
+	function keydown(event: KeyboardEvent) {
+		const count = results.length;
+
+		if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+			event.preventDefault();
+			active = (active + (event.key === 'ArrowDown' ? 1 : -1) + count) % Math.max(count, 1);
+		} else if (event.key === 'Enter') {
+			event.preventDefault();
+			pick(active);
+		}
+	}
+
+	/** Runs of marked and unmarked characters, so a match reads as one `<mark>`. Positions count code points. */
+	function segments(text: string, marks: number[]) {
+		const marked = new Set(marks);
+		const runs: { text: string; marked: boolean }[] = [];
+
+		for (const [i, character] of Array.from(text).entries()) {
+			const last = runs.at(-1);
+
+			if (last?.marked === marked.has(i)) {
+				last.text += character;
+			} else {
+				runs.push({ text: character, marked: marked.has(i) });
+			}
+		}
+
+		return runs;
+	}
+
+	/** ⌘ on macOS, Ctrl elsewhere, as in VS Code */
+	const mac = navigator.userAgent.includes('Mac');
+
+	// Keeps the active option in view as the arrow keys move it
+	$effect(() => {
+		document.getElementById(`${id}-option-${active}`)?.scrollIntoView({ block: 'nearest' });
+	});
+</script>
+
+<!-- VS Code's shortcut: ⇧⌘P, or Ctrl+Shift+P off macOS. Not over another dialog, which holds focus of its own. -->
+<svelte:window
+	onkeydown={(event) => {
+		if ((mac ? event.metaKey : event.ctrlKey) && event.shiftKey && event.key.toLowerCase() === 'p' && !document.querySelector('dialog[open]')) {
+			event.preventDefault();
+			open();
+		}
+	}}
+/>
+
+<!-- A modal: focus stays inside, Esc closes it, and the page behind is inert -->
+<dialog bind:this={dialog} aria-label="Command palette">
+	<input
+		type="text"
+		role="combobox"
+		aria-label="Find a command"
+		aria-expanded="true"
+		aria-controls="{id}-listbox"
+		aria-autocomplete="list"
+		aria-activedescendant={results.length > 0 ? `${id}-option-${active}` : undefined}
+		spellcheck="false"
+		autocomplete="off"
+		bind:value={input}
+		oninput={() => {
+			active = 0;
+		}}
+		onkeydown={keydown}
+	/>
+
+	<div id="{id}-listbox" class="listbox" role="listbox" aria-label="Results">
+		{#each results as result, i (result.entry.key)}
+			<!-- The combobox keeps focus and handles the keyboard, pointing at the active option (ARIA 1.2) -->
+			<!-- svelte-ignore a11y_click_events_have_key_events -->
+			<!-- biome-ignore lint/a11y/useKeyWithClickEvents: the combobox handles the keyboard -->
+			<div
+				id="{id}-option-{i}"
+				class={['option', { divided: !result.recent && results[i - 1]?.recent }]}
+				role="option"
+				tabindex="-1"
+				aria-selected={i === active}
+				onclick={() => pick(i)}
+			>
+				{#each segments(result.entry.text, result.marks) as run, j (j)}{#if run.marked}<mark>{run.text}</mark>{:else}{run.text}{/if}{/each}
+			</div>
+		{/each}
+	</div>
+
+	<p class="visually-hidden" role="status">
+		{results.length} result{results.length === 1 ? '' : 's'}
+	</p>
+</dialog>
+
+<style>
+	dialog {
+		width: min(72ch, calc(100vw - 4rem));
+		margin-top: 15vh;
+		border: 1px solid currentColor;
+		padding: 0;
+
+		/* Only the list scrolls: a modal dialog scrolls itself by default, here for the status' margin */
+		overflow: hidden;
+		background: var(--paper);
+		color: var(--ink);
+		text-transform: var(--case);
+	}
+
+	input {
+		box-sizing: border-box;
+		width: 100%;
+		border: none;
+		border-bottom: 1px solid currentColor;
+		padding: 0.5rem 1ch;
+		background: none;
+		font: inherit;
+		color: inherit;
+	}
+
+	/* The field holds focus while the palette is open, so the caret is indicator enough and the line stays 1px */
+	input:focus-visible {
+		outline: none;
+	}
+
+	.listbox {
+		max-height: 50vh;
+		overflow-y: auto;
+	}
+
+	.option {
+		padding: 0.25rem 1ch;
+		overflow: hidden;
+		cursor: default;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+
+	/* Divides the recent picks from the rest */
+	.divided {
+		border-top: 1px solid currentColor;
+	}
+
+	/* The active option is inverted, like the active tab */
+	.option[aria-selected="true"] {
+		background: var(--ink);
+		color: var(--paper);
+	}
+
+	/* Matched characters: bold and underlined, so they stand out without a colour of their own */
+	mark {
+		background: none;
+		color: inherit;
+		font-weight: 700;
+		text-decoration: underline;
+	}
+
+	.visually-hidden {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip-path: inset(50%);
+		white-space: nowrap;
+	}
+</style>

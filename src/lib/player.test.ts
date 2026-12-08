@@ -668,3 +668,93 @@ describe('counting plays', () => {
 		expect(player.plays.a).toBe(2);
 	});
 });
+
+it('sets the repeat mode directly, and stores it', () => {
+	player.setRepeat('one');
+
+	expect(player.repeat).toBe('one');
+	expect(local.get('repeat')).toBe('one');
+});
+
+describe('palette commands', () => {
+	const texts = () => player.commands.map((command) => command.text);
+	const run = (text: string) => player.commands.find((command) => command.text === text)?.run();
+
+	it('are listed only while they would do something', async () => {
+		await settle();
+		player.episode = null;
+		player.playQueue = [];
+		player.lovedIds = [];
+		player.paused = true;
+
+		expect(texts()).toEqual(['Player: Enable Repeat', 'Player: Enable Single Repeat']);
+
+		player.episode = a;
+		player.playQueue = [c];
+
+		expect(texts()).toEqual([
+			'Player: Play',
+			'Player: Clear Queue',
+			'Player: Next',
+			'Player: Previous',
+			'Player: Love Current Track',
+			'Player: Enable Repeat',
+			'Player: Enable Single Repeat',
+		]);
+
+		player.paused = false;
+
+		expect(texts()).toContain('Player: Pause');
+		expect(texts()).not.toContain('Player: Play');
+	});
+
+	it("clear the queue behind the Player tab's confirmation", async () => {
+		player.playQueue = [c];
+
+		const cleared = run('Player: Clear Queue');
+
+		expect(confirmation.question?.title).toBe('Clear Queue');
+		confirmation.answer('primary');
+		await cleared;
+
+		expect(player.playQueue).toEqual([]);
+		expect(texts()).not.toContain('Player: Clear Queue');
+	});
+
+	it('love the loaded episode, send it to Last.fm, then leave the entry out', async () => {
+		player.episode = b;
+		player.lovedIds = [];
+
+		await run('Player: Love Current Track');
+
+		expect(player.lovedIds).toEqual(['b']);
+		expect(calls).toContainEqual(['love', { episode: b }]);
+		expect(texts()).not.toContain('Player: Love Current Track');
+	});
+
+	it('only ever love, even when the episode was loved after the entry was listed', async () => {
+		player.episode = b;
+		player.lovedIds = [];
+
+		const love = player.commands.find((command) => command.text === 'Player: Love Current Track');
+
+		player.lovedIds = ['b'];
+		await love?.run();
+
+		expect(player.lovedIds).toEqual(['b']);
+	});
+
+	it('set each repeat mode, leaving out the one already set', () => {
+		run('Player: Enable Single Repeat');
+
+		expect(player.repeat).toBe('one');
+		expect(local.get('repeat')).toBe('one');
+		expect(texts()).toContain('Player: Enable Repeat');
+		expect(texts()).toContain('Player: Disable Repeat');
+		expect(texts()).not.toContain('Player: Enable Single Repeat');
+
+		run('Player: Disable Repeat');
+
+		expect(player.repeat).toBe('off');
+	});
+});

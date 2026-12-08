@@ -15,6 +15,7 @@ import {
 	repeatModes,
 	scrobbleAfter,
 } from './listen';
+import type { PaletteCommand } from './palette';
 import { settings } from './settings.svelte';
 
 /** How often a playing episode's position is saved, in milliseconds. */
@@ -26,6 +27,16 @@ const historyLimit = 500;
 
 /** How far into an episode PREV restarts it rather than going back, in seconds. */
 const restartAfter = 3;
+
+/** A palette entry, and whether it's listed. */
+type Listed = [listed: boolean, text: string, run: () => unknown];
+
+/** The palette entry that sets each repeat mode. */
+const repeatCommands: Record<Repeat, string> = {
+	off: 'Disable Repeat',
+	all: 'Enable Repeat',
+	one: 'Enable Single Repeat',
+};
 
 /** A listen runs until another episode plays or this one ends. */
 interface Listen {
@@ -105,6 +116,25 @@ class Player {
 	/** The ids of loved episodes, kept by the app and never read from Last.fm. Change them through `toggleLove`. */
 	lovedIds = $state<string[]>([]);
 	loved = $derived(this.episode !== null && this.lovedIds.includes(this.episode.id));
+	/** The palette's `Player:` entries, each listed only while it would do something. */
+	commands = $derived.by(() => {
+		const loaded = this.episode !== null;
+		const commands: Listed[] = [
+			[this.playing !== null, 'Pause', this.pause],
+			[loaded && this.paused, 'Play', this.resume],
+			[this.playQueue.length > 0, 'Clear Queue', this.clearQueue],
+			[this.hasNext, 'Next', this.skip],
+			[loaded, 'Previous', this.previous],
+			[loaded && !this.loved, 'Love Current Track', () => this.toggleLove(this.episode, true)],
+			...repeatModes.map(
+				(mode): Listed => [this.repeat !== mode, repeatCommands[mode], () => this.setRepeat(mode)],
+			),
+		];
+
+		return commands.flatMap(([listed, text, run]): PaletteCommand[] =>
+			listed ? [{ key: `player:${text}`, text: `Player: ${text}`, run }] : [],
+		);
+	});
 	/** How often each episode has been played, by episode id. An episode never played has no entry. */
 	plays = $state<Record<string, number>>({});
 	/** The ids of episodes marked seen from their flyout. Change them through `toggleSeen`. */
@@ -334,9 +364,9 @@ class Player {
 		await this.#play(last, true).catch(errors.report);
 	};
 
-	/** Loves or unloves `episode`, the loaded one by default. Waits for the stored loves, so loading them can't undo the
-	 * change. Only a love goes to Last.fm, which has no unlove. */
-	toggleLove = async (episode = this.episode) => {
+	/** Loves or unloves `episode`, the loaded one by default, or with `onlyLove`, only loves it. Waits for the stored
+	 * loves, so loading them can't undo the change. Only a love goes to Last.fm, which has no unlove. */
+	toggleLove = async (episode = this.episode, onlyLove = false) => {
 		try {
 			await this.#ready;
 
@@ -346,6 +376,11 @@ class Player {
 
 			const { id } = episode;
 			const loving = !this.lovedIds.includes(id);
+
+			// The palette's Love entry can be listed before the stored loves have loaded
+			if (onlyLove && !loving) {
+				return;
+			}
 
 			this.lovedIds = loving
 				? [...this.lovedIds, id]
@@ -409,9 +444,12 @@ class Player {
 		localStorage.setItem('showRemaining', String(this.showRemaining));
 	};
 
-	cycleRepeat = () => {
-		this.repeat = repeatModes[(repeatModes.indexOf(this.repeat) + 1) % repeatModes.length];
-		localStorage.setItem('repeat', this.repeat);
+	cycleRepeat = () =>
+		this.setRepeat(repeatModes[(repeatModes.indexOf(this.repeat) + 1) % repeatModes.length]);
+
+	setRepeat = (repeat: Repeat) => {
+		this.repeat = repeat;
+		localStorage.setItem('repeat', repeat);
 	};
 
 	setVolume = (volume: number) => {

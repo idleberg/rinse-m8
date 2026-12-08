@@ -29,6 +29,10 @@ export default defineConfig(async () => ({
 		markdown,
 	],
 
+	// Pre-bundling copies wasm-bindgen's glue while the .wasm keeps importing the original, so the instance the .wasm
+	// calls back into is never initialised and the app fails to start
+	optimizeDeps: { exclude: ['nucleo-matcher-wasm'] },
+
 	// Vite options tailored for Tauri development and only applied in `tauri dev` or `tauri build`
 	//
 	// 1. prevent vite from obscuring rust errors
