@@ -16,8 +16,11 @@
 
 	let show: (pages: Page[]) => void;
 
+	/** Notes name the palette's shortcut as off macOS; macOS shows its own, as Palette.svelte binds it */
+	const mac = navigator.userAgent.includes('Mac');
+
 	/** The pages for the given versions, in the order given. */
-	const toPages = (versions: string[]) => versions.map((version) => ({ version, html: notes[version] }));
+	const toPages = (versions: string[]) => versions.map((version) => ({ version, html: mac ? notes[version].replaceAll('Ctrl+Shift+P', '⇧⌘P') : notes[version] }));
 
 	/** Opens the dialog with the given pages, if there are any, leaving the seen version alone. The DevPanel's default is
 	 * every bundled note, newest first. */
