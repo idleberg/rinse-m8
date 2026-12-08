@@ -1,8 +1,12 @@
 <script lang="ts">
+	import { directory } from '#lib/directory.svelte';
+	import { downloads } from '#lib/downloads.svelte';
+	import { episodes } from '#lib/episodes.svelte';
 	import { errors } from '#lib/errors.svelte';
-	import { openTab, tabs } from '#lib/navigation';
-	import { Palette, type PaletteCommand } from '#lib/palette';
+	import { openShow, openTab, tabs } from '#lib/navigation';
+	import { Palette, type PaletteCommand, playEntries, showEntries } from '#lib/palette';
 	import { player } from '#lib/player.svelte';
+	import { settings } from '#lib/settings.svelte';
 
 	const id = $props.id();
 
@@ -17,13 +21,20 @@
 	/** Bumped after each pick, which reorders the recent and learned picks. */
 	let picks = $state(0);
 
+	/** A new array only when an entry comes or goes, so typing doesn't hand the matcher every episode again. Subscribed
+	 * shows are listed before the show directory has loaded. */
+	const entries = $derived([
+		...tabEntries,
+		...player.commands,
+		...showEntries([...(directory.shows ?? []), ...settings.stored.subscriptions], openShow),
+		...playEntries(episodes.list, downloads.queue.downloaded, settings.subscribed, player.playOrQueue),
+	]);
+
 	const results = $derived.by(() => {
 		// biome-ignore lint/suspicious/noUnusedExpressions: read so the results follow a pick
 		picks;
 
-		// ponytail: the matcher gets every entry again on each keystroke, cheap while there are few; set it only when
-		// the entries change once there are many
-		palette.entries = [...tabEntries, ...player.commands];
+		palette.entries = entries;
 
 		return palette.search(input);
 	});

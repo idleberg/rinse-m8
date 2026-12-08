@@ -1,7 +1,8 @@
 /// <reference types="bun" />
 
 import { beforeEach, describe, expect, test as it } from 'bun:test';
-import { Palette, type PaletteEntry } from './palette';
+import type { Episode } from './episodes';
+import { Palette, type PaletteEntry, playEntries, showEntries } from './palette';
 
 const local = new Map<string, string>();
 
@@ -141,4 +142,99 @@ describe('changing entries', () => {
 		expect(texts(palette, 'pause')).toEqual(['Player: Pause']);
 		expect(texts(palette, 'down')).toEqual([]);
 	});
+});
+
+describe('show entries', () => {
+	it('list each show once across the directory and the subscriptions, and open it', () => {
+		const opened: string[] = [];
+		const shows = showEntries(
+			[
+				{ slug: 'hessle', title: 'Hessle Audio' },
+				{ slug: 'swamp81', title: 'Swamp 81' },
+				{ slug: 'hessle', title: 'Hessle Audio' },
+				{ slug: 'subscribed-only', title: 'Subscribed Only' },
+			],
+			(slug) => opened.push(slug),
+		);
+
+		expect(shows.map((entry) => entry.text)).toEqual([
+			'Show: Hessle Audio',
+			'Show: Swamp 81',
+			'Show: Subscribed Only',
+		]);
+
+		shows[2]?.run();
+
+		expect(opened).toEqual(['subscribed-only']);
+	});
+});
+
+const episode = (id: string, fields: Partial<Episode>): Episode => ({
+	id,
+	slug: null,
+	title: '',
+	showId: '',
+	showSlug: 'hessle',
+	showTitle: 'Hessle Audio',
+	displayTitle: null,
+	station: 'Rinse FM',
+	date: '2026-11-02',
+	time: '12:00',
+	length: 120,
+	rebroadcast: false,
+	genres: [],
+	mp3: 'https://example.com/a.mp3',
+	scheduled: false,
+	mp3Found: true,
+	image: null,
+	showImage: null,
+	...fields,
+});
+
+describe('play entries', () => {
+	it('list downloaded episodes and subscribed ones whose mp3 was found, and hand the episode to play', () => {
+		const found = episode('found', { displayTitle: 'Pangaea' });
+		const downloaded = episode('downloaded', {
+			showSlug: 'swamp81',
+			showTitle: 'Swamp 81',
+			mp3Found: false,
+			date: '2026-11-09',
+		});
+		const played: Episode[] = [];
+		const plays = playEntries(
+			[
+				found,
+				downloaded,
+				episode('missing', { mp3Found: false }),
+				episode('unchecked', { mp3Found: null }),
+				episode('unsubscribed', { showSlug: 'swamp81', showTitle: 'Swamp 81' }),
+			],
+			['downloaded'],
+			['hessle'],
+			(chosen) => played.push(chosen),
+		);
+
+		expect(plays.map((entry) => entry.text)).toEqual([
+			'Play: Hessle Audio · Pangaea · 2026/11/02',
+			'Play: Swamp 81 · 2026/11/09',
+		]);
+
+		plays[1]?.run();
+
+		expect(played).toEqual([downloaded]);
+	});
+});
+
+it('narrows to one episode by part of its show title and its date', () => {
+	const palette = new Palette([
+		...showEntries([{ slug: 'hessle', title: 'Hessle Audio' }], Boolean),
+		...playEntries(
+			['2026-11-02', '2026-11-09', '2026-12-01'].map((date) => episode(date, { date })),
+			[],
+			['hessle'],
+			Boolean,
+		),
+	]);
+
+	expect(texts(palette, 'hessle 2026/11/09')).toEqual(['Play: Hessle Audio · 2026/11/09']);
 });

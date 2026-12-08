@@ -1,4 +1,5 @@
 import { NucleoMatcher } from 'nucleo-matcher-wasm';
+import { type Episode, formatDate, type Show } from './episodes';
 
 /** One thing the palette can find. `key` stays the same across restarts, so a recent or learned pick can point to it;
  * `text` is what's matched and shown. */
@@ -53,8 +54,13 @@ export class Palette<Entry extends PaletteEntry> {
 		this.entries = entries;
 	}
 
-	/** Replaces what's offered, e.g. as entries come and go with the player's state. */
+	/** Replaces what's offered, e.g. as entries come and go with the player's state. The same array again is skipped,
+	 * so it can be set before every search. */
 	set entries(entries: Entry[]) {
+		if (entries === this.#entries) {
+			return;
+		}
+
 		this.#entries = entries;
 		this.#matcher.setItems(entries.map((entry) => entry.text));
 	}
@@ -116,4 +122,39 @@ export class Palette<Entry extends PaletteEntry> {
 
 		return match?.[2] ?? [];
 	}
+}
+
+/** A `Show:` entry for each show in `shows`, each slug once, that opens the show. */
+export function showEntries(shows: Show[], open: (slug: string) => unknown): PaletteCommand[] {
+	const bySlug = new Map(shows.map((show) => [show.slug, show]));
+
+	return [...bySlug.values()].map(({ slug, title }) => ({
+		key: `show:${slug}`,
+		text: `Show: ${title}`,
+		run: () => open(slug),
+	}));
+}
+
+/** A `Play:` entry for each episode in `list` that's downloaded, by the ids in `downloaded`, or of a show in
+ * `subscribed`, by slug, with its mp3 found at the last check. Other shows' episodes would drown the rest. Picking it
+ * hands the episode to `play`. */
+export function playEntries(
+	list: Episode[],
+	downloaded: string[],
+	subscribed: string[],
+	play: (episode: Episode) => unknown,
+): PaletteCommand[] {
+	const files = new Set(downloaded);
+	const shows = new Set(subscribed);
+
+	return list
+		.filter(
+			(episode) =>
+				files.has(episode.id) || (shows.has(episode.showSlug) && episode.mp3Found === true),
+		)
+		.map((episode) => ({
+			key: `play:${episode.id}`,
+			text: `Play: ${[episode.showTitle, episode.displayTitle, formatDate(episode.date)].filter(Boolean).join(' · ')}`,
+			run: () => play(episode),
+		}));
 }
