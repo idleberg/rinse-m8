@@ -1531,7 +1531,7 @@ mod tests {
         }
     }
 
-    // As shareLink in episodes.ts builds it, with the episode id URL-encoded
+    // As the share page forwards shareLink from episodes.ts, with the episode id URL-encoded
     #[test]
     fn a_share_link_decodes_its_episode_id() {
         assert_eq!(
@@ -1548,7 +1548,7 @@ mod tests {
         assert_eq!(link("rinse-m8://shows/hessle-audio"), None);
     }
 
-    // Real slugs from Rinse, URL-encoded as shareLink in episodes.ts encodes them
+    // Real slugs from Rinse, URL-encoded as shareLink in episodes.ts encodes them before the share page forwards them
     #[test]
     fn a_share_link_names_a_show_with_accents_dots_or_another_script() {
         assert_eq!(
@@ -1566,7 +1566,7 @@ mod tests {
         );
     }
 
-    // As shareLink in episodes.ts builds it, with the episode id URL-encoded
+    // As the share page forwards shareLink from episodes.ts, with the episode id URL-encoded
     #[test]
     fn a_copied_share_link_names_its_show() {
         assert_eq!(

@@ -1,6 +1,7 @@
 /// <reference types="bun" />
 
 import { expect, test as it } from 'bun:test';
+import { shareLink as decodeShareLink } from '../../web/decode.js';
 import {
 	available,
 	dead,
@@ -28,6 +29,8 @@ import {
 	webPage,
 	weeksAgo,
 } from './episodes';
+
+const HEX_HASH = /^#[0-9a-f]+$/u;
 
 function episode(id: string, date: string, show: string): Episode {
 	return {
@@ -66,16 +69,15 @@ it("the web page is the episode's page, or its show's page for an episode withou
 	expect(webPage(episode('a', '2026-10-01', 'Alpha'))).toBe('https://www.rinse.fm/shows/a');
 });
 
-// Read back like share_link_show in lib.rs: the host, then the show slug and episode id as path segments
-it("a share link parses back to the episode's show slug", () => {
+// Decoded by the share page, then read back like share_link in lib.rs: the host, then the show slug and episode id as path segments
+it("a share link is an https link to the share page, whose hex hash decodes to the episode's m8:// link", () => {
 	const url = new URL(
 		shareLink({ ...episode('a b/c', '2026-10-01', 'Alpha'), showSlug: 'hessle-audio' }),
 	);
-	const segments = url.pathname.slice(1).split('/');
 
-	expect(url.protocol).toBe('m8:');
-	expect(url.host).toBe('shows');
-	expect(segments).toEqual(['hessle-audio', 'a%20b%2Fc']);
+	expect(url.origin + url.pathname).toBe('https://idleberg.github.io/rinse-m8/');
+	expect(url.hash).toMatch(HEX_HASH);
+	expect(decodeShareLink(url.hash)).toBe('m8://shows/hessle-audio/a%20b%2Fc');
 });
 
 it('the default order is newest first', () => {

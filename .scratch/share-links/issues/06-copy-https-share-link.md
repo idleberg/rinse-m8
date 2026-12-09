@@ -6,6 +6,6 @@
 
 **Status:** ready-for-agent
 
-- [ ] "Share with M8" copies an https link to the share page, with a hex hash
-- [ ] A test checks that the hash contains only `[0-9a-f]`, and that decoding it gives back the URL-encoded path the backend's existing tests parse
-- [ ] The glossary's **Share link** entry describes the https link and its forwarding to `m8://`
+- [x] "Share with M8" copies an https link to the share page, with a hex hash
+- [x] A test checks that the hash contains only `[0-9a-f]`, and that decoding it gives back the URL-encoded path the backend's existing tests parse
+- [x] The glossary's **Share link** entry describes the https link and its forwarding to `m8://`

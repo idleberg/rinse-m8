@@ -193,10 +193,16 @@ export function webPage(episode: Episode): string {
 		: `https://www.rinse.fm/shows/${episode.showSlug}`;
 }
 
-/** The link that plays or queues the episode in Rinse M8, as the Play behaviour setting says. It names the episode by id, since older cached episodes have no
- * slug. */
+/** The link to the share page that forwards to `m8://shows/<showSlug>/<episodeId>`, which plays or queues the episode in Rinse M8, as the Play behaviour
+ * setting says. The hash is the Base16 of that path, so linkifiers in chat and mail apps keep it whole. It names the episode by id, since older cached
+ * episodes have no slug. */
 export function shareLink(episode: Episode): string {
-	return `m8://shows/${encodeURIComponent(episode.showSlug)}/${encodeURIComponent(episode.id)}`;
+	const path = `shows/${encodeURIComponent(episode.showSlug)}/${encodeURIComponent(episode.id)}`;
+	const hex = Array.from(new TextEncoder().encode(path), (byte) =>
+		byte.toString(16).padStart(2, '0'),
+	).join('');
+
+	return `https://idleberg.github.io/rinse-m8/#${hex}`;
 }
 
 export function showOf(episode: Episode): Show {

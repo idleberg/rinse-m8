@@ -129,7 +129,7 @@
 	>
 		Copy download link
 	</button>
-	<!-- Copies an m8:// link that plays or queues the episode in another M8's app -->
+	<!-- Copies a share page link that forwards to an m8:// link, which plays or queues the episode in another M8's app -->
 	<button type="button" role="menuitem" onclick={() => copy(shareLink(episode))}>
 		Share with M8
 	</button>
