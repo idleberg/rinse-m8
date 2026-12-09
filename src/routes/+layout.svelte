@@ -67,6 +67,13 @@
 
 		const [slug, id] = link;
 
+		// Already playing: refetching and replaying would only reload the audio
+		if (id === player.playing) {
+			toast.show("You're already playing this episode.");
+
+			return;
+		}
+
 		// The show is refetched, so an episode not cached yet is found. The reply is the whole cache.
 		const fetched = await invoke<ShowPage>('refresh_show', { slug });
 		episodes.replace(fetched.episodes);
