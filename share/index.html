@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<link rel="icon" href="favicon.png" />
+		<title>Rinse M8</title>
+		<!-- Graphix's paper, ink and info blue from src/app.css, in Space Mono -->
+		<style>
+			@font-face {
+				font-family: "Space Mono";
+				font-style: normal;
+				font-weight: 400;
+				font-display: swap;
+				src: url("fonts/space-mono-latin-400-normal.woff2") format("woff2");
+			}
+
+			:root {
+				color-scheme: light dark;
+			}
+
+			body {
+				box-sizing: border-box;
+				display: grid;
+				align-content: center;
+				min-height: 100dvh;
+				max-width: 60ch;
+				margin: 0 auto;
+				padding: 2rem 1rem;
+				background: light-dark(rgb(216 216 216), rgb(20 20 20));
+				color: light-dark(rgb(20 20 20), rgb(216 216 216));
+				font-family: "Space Mono", monospace;
+			}
+
+			a {
+				color: light-dark(rgb(30 80 200), rgb(45 105 215));
+				overflow-wrap: anywhere;
+			}
+
+			/* The app's muted grey */
+			.note {
+				color: light-dark(rgb(104 104 104), rgb(140 140 140));
+				font-size: 0.8em;
+			}
+		</style>
+	</head>
+	<body>
+		<!-- Shown for a valid hash, with the link put in the empty paragraph -->
+		<div id="shared" hidden>
+			<p>Your mate's put you onto a show.</p>
+			<p></p>
+			<p class="note">
+				Link not doing anything? Sounds like you haven't got
+				<a href="https://github.com/idleberg/rinse-m8">Rinse M8</a> yet. Get it installed, then come
+				back and hit the link again.
+			</p>
+		</div>
+
+		<p id="nothing">
+			Nothing to play here. <a href="https://github.com/idleberg/rinse-m8">Rinse M8</a> is a desktop
+			app for listening back to Rinse FM, Kool FM and the rest of the family.
+		</p>
+
+		<script type="module">
+			import { shareLink } from './decode.js';
+
+			const link = shareLink(location.hash);
+
+			if (link) {
+				const shared = document.querySelector('#shared');
+				const anchor = shared.children[1].appendChild(document.createElement('a'));
+
+				anchor.href = link;
+				anchor.textContent = link;
+				shared.hidden = false;
+				document.querySelector('#nothing').hidden = true;
+				location.href = link;
+			}
+		</script>
+	</body>
+</html>
