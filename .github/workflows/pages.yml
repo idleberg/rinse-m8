@@ -1,12 +1,12 @@
 name: Pages
 
-# Deploys the share page in share/. Pages must be set to deploy from GitHub Actions in the repo settings.
+# Deploys the share page in web/. Pages must be set to deploy from GitHub Actions in the repo settings.
 on:
   push:
     branches:
       - main
     paths:
-      - share/**
+      - web/**
       - .github/workflows/pages.yml
   workflow_dispatch:
 
@@ -34,7 +34,7 @@ jobs:
       - name: Upload page
         uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:
-          path: share
+          path: web
 
       - name: Deploy to Pages
         id: deployment

@@ -1,7 +1,7 @@
 /// <reference types="bun" />
 
 import { expect, test as it } from 'bun:test';
-import { shareLink } from '../../share/decode.js';
+import { shareLink } from '../../web/decode.js';
 
 it('turns a hex hash into the m8:// link of its path', () => {
 	expect(shareLink('#73686f77732f686573736c652d617564696f2f313233')).toBe(
