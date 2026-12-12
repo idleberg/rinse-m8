@@ -4,6 +4,13 @@
 		<meta charset="utf-8" />
 		<meta name="viewport" content="width=device-width, initial-scale=1" />
 		<link rel="icon" href="favicon.png" />
+		<link
+			rel="preload"
+			href="fonts/space-mono-latin-400-normal.woff2"
+			as="font"
+			type="font/woff2"
+			crossorigin
+		/>
 		<title>Rinse M8</title>
 		<meta
 			name="description"
@@ -34,6 +41,29 @@
 				src: url("fonts/space-mono-latin-400-normal.woff2") format("woff2");
 			}
 
+			/*
+			 * Stand-ins scaled to Space Mono's 0.612em advance, with its 1.12em ascent and 0.361em descent, so the
+			 * text keeps its width and lines while the font loads. The overrides are divided by size-adjust,
+			 * which scales them too.
+			 */
+			@font-face {
+				font-family: "Space Mono Menlo";
+				src: local("Menlo Regular"), local("Menlo-Regular"), local("DejaVu Sans Mono"), local("DejaVuSansMono");
+				size-adjust: 101.65%;
+				ascent-override: 110.18%;
+				descent-override: 35.51%;
+				line-gap-override: 0%;
+			}
+
+			@font-face {
+				font-family: "Space Mono Consolas";
+				src: local("Consolas");
+				size-adjust: 111.31%;
+				ascent-override: 100.62%;
+				descent-override: 32.43%;
+				line-gap-override: 0%;
+			}
+
 			:root {
 				color-scheme: light dark;
 			}
@@ -48,7 +78,9 @@
 				padding: 2rem 1rem;
 				background: light-dark(rgb(216 216 216), rgb(20 20 20));
 				color: light-dark(rgb(20 20 20), rgb(216 216 216));
-				font-family: "Space Mono", monospace;
+				font-family: "Space Mono", "Space Mono Menlo", "Space Mono Consolas", monospace;
+				/* Space Mono's own, so lines keep their height in fallbacks the overrides don't reach */
+				line-height: 1.481;
 			}
 
 			a {
