@@ -52,7 +52,7 @@
 	},
 	"overrides": [
 		{
-			"includes": ["src/lib/server/**", "src/hooks.server.ts", "vite.config.js"],
+			"includes": ["src/lib/server/**", "src/hooks.server.ts", "vite.config.js", "netlify/**"],
 			"linter": {
 				"rules": {
 					"correctness": { "noNodejsModules": "off" },

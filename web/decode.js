@@ -2,10 +2,10 @@ const HEX_BYTES = /^(?:[0-9a-f]{2})+$/u;
 const WHOLE_SECONDS = /^\d+$/u;
 
 /**
- * The text a share page hash encodes as Base16. Decoded by hand, since `Uint8Array.fromHex` is too new for some
- * browsers.
- * @param {string} hash `location.hash`, with its `#`
- * @returns {string | null} null without a hash, or with one that isn't lowercase hex bytes
+ * The text a share link's hash or path encodes as Base16. Decoded by hand, since `Uint8Array.fromHex` is too new for
+ * some browsers.
+ * @param {string} hash `location.hash` with its `#`, or `location.pathname` with its `/`
+ * @returns {string | null} null when empty, or when it isn't lowercase hex bytes
  */
 function decode(hash) {
 	const hex = hash.slice(1);
@@ -24,10 +24,10 @@ function decode(hash) {
 }
 
 /**
- * What a share page hash stands for. A hash decoding to `shows/…` is a legacy path, forwarded as it is. Anything else
- * is search params: `s` and `e` name the show slug and episode id, `n` the show's name, and a whole-seconds `t` is
- * kept.
- * @param {string} hash `location.hash`, with its `#`
+ * What a share link's hex stands for, from its hash or path. Hex decoding to `shows/…` is a legacy path, forwarded as
+ * it is. Anything else is search params: `s` and `e` name the show slug and episode id, `n` the show's name, and a
+ * whole-seconds `t` is kept.
+ * @param {string} hash `location.hash` with its `#`, or `location.pathname` with its `/`
  * @returns {{ link: string, name: string | null, tune: boolean } | null} the `m8://` link, the show's name for the tab
  * title, and whether the link carries a time; null for a hash that doesn't decode, or search params without `s` or `e`
  */

@@ -30,7 +30,7 @@ import {
 	weeksAgo,
 } from './episodes';
 
-const HEX_HASH = /^#[0-9a-f]+$/u;
+const HEX_PATH = /^\/[0-9a-f]+$/u;
 
 function episode(id: string, date: string, show: string): Episode {
 	return {
@@ -70,7 +70,7 @@ it("the web page is the episode's page, or its show's page for an episode withou
 });
 
 // Decoded by the share page, then read back like share_link in lib.rs: the host, then the show slug and episode id as path segments
-it("a share link is an https link to the share page, whose hex hash decodes to the episode's m8:// link", () => {
+it("a share link is an https link to the share page, whose hex path decodes to the episode's m8:// link", () => {
 	const url = new URL(
 		shareLink({
 			...episode('a b/c%', '2026-10-01', 'Tom & Jerry + <b> Chloé'),
@@ -78,31 +78,34 @@ it("a share link is an https link to the share page, whose hex hash decodes to t
 		}),
 	);
 
-	expect(url.origin + url.pathname).toBe('https://idleberg.github.io/rinse-m8/');
-	expect(url.hash).toMatch(HEX_HASH);
-	expect(readShare(url.hash)).toEqual({
+	expect(url.origin).toBe('https://rinse-m8.idleberg.com');
+	expect(url.hash).toBe('');
+	expect(url.pathname).toMatch(HEX_PATH);
+	expect(readShare(url.pathname)).toEqual({
 		link: 'm8://shows/chlo%C3%A9%2F%25/a%20b%2Fc%25',
 		name: 'Tom & Jerry + <b> Chloé',
 		tune: false,
 	});
 });
 
-it('a share link hash is the hex of its show slug, episode id and show name as search params', () => {
+it('a share link path is the hex of its show slug, episode id and show name as search params', () => {
 	const url = new URL(
 		shareLink({ ...episode('123', '2026-10-01', 'Hessle Audio'), showSlug: 'hessle-audio' }),
 	);
 
 	// s=hessle-audio&e=123&n=Hessle+Audio
-	expect(url.hash).toBe('#733d686573736c652d617564696f26653d313233266e3d486573736c652b417564696f');
+	expect(url.pathname).toBe(
+		'/733d686573736c652d617564696f26653d313233266e3d486573736c652b417564696f',
+	);
 });
 
 it('a share link with seconds carries them as whole seconds in t', () => {
 	const hessle = { ...episode('123', '2026-10-01', 'Hessle Audio'), showSlug: 'hessle-audio' };
 
-	expect(readShare(new URL(shareLink(hessle, 90.7)).hash)?.link).toBe(
+	expect(readShare(new URL(shareLink(hessle, 90.7)).pathname)?.link).toBe(
 		'm8://shows/hessle-audio/123?t=90',
 	);
-	expect(readShare(new URL(shareLink(hessle, 0)).hash)?.link).toBe(
+	expect(readShare(new URL(shareLink(hessle, 0)).pathname)?.link).toBe(
 		'm8://shows/hessle-audio/123?t=0',
 	);
 });

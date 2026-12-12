@@ -35,7 +35,7 @@ The screen for a single show, listing its known episodes.
 _Avoid_: Show page, show detail
 
 **Share link**:
-An `https://idleberg.github.io/rinse-m8/#<hex>` link, copied with "Share with M8" in an episode's flyout. `<hex>` encodes search params: the show slug, episode id and show name, and optionally a time in seconds. The share page forwards them to `m8://shows/<showSlug>/<episodeId>`, which plays or queues the episode in Rinse M8, as the Play behaviour setting says. With a time, the link ends in `?t=<seconds>`, and Rinse M8 asks before playing the episode from that time. Older links, whose `<hex>` encodes that path itself, still open.
+An `https://rinse-m8.idleberg.com/<hex>` link, copied with "Share with M8" in an episode's flyout. `<hex>` encodes search params: the show slug, episode id and show name, and optionally a time in seconds. The share page forwards them to `m8://shows/<showSlug>/<episodeId>`, which plays or queues the episode in Rinse M8, as the Play behaviour setting says. With a time, the link ends in `?t=<seconds>`, and Rinse M8 asks before playing the episode from that time. Chat apps preview the link with the show's name, which a Netlify Function puts in the page's tags. Older `https://idleberg.github.io/rinse-m8/#<hex>` links still open there, without the preview, and so do the oldest, whose `<hex>` encodes that path itself.
 _Avoid_: Deep link, app link, invite
 
 **Show record**:

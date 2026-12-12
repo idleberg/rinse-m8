@@ -42,6 +42,15 @@ it('turns a search-param hash into the m8:// link of its show slug and episode i
 	expect(shareLink(hessle)).toBe('m8://shows/hessle-audio/123');
 });
 
+it('reads a path link the same as a hash link, and has no link for the page’s own path', () => {
+	expect(shareLink(`/${hessle.slice(1)}`)).toBe('m8://shows/hessle-audio/123');
+
+	// The page on Netlify and on GitHub Pages
+	for (const path of ['/', '/rinse-m8/']) {
+		expect(shareLink(path)).toBeNull();
+	}
+});
+
 it('has no link for search params without a show slug or episode id', () => {
 	for (const text of ['e=123&n=Hessle+Audio', 's=hessle-audio', 's=&e=123', 'n=Hessle+Audio']) {
 		expect(shareLink(hexHash(text))).toBeNull();

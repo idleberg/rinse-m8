@@ -194,7 +194,7 @@ export function webPage(episode: Episode): string {
 }
 
 /** The link to the share page that forwards to `m8://shows/<showSlug>/<episodeId>`, which plays or queues the episode in Rinse M8, as the Play behaviour
- * setting says. The hash is the Base16 of search params, so linkifiers in chat and mail apps keep it whole: `s` the show slug, `e` the episode id, `n`
+ * setting says. The path is the Base16 of search params, so linkifiers in chat and mail apps keep it whole: `s` the show slug, `e` the episode id, `n`
  * the show's name, and `t` the whole seconds to start at, when given. It names the episode by id, since older cached episodes have no slug. */
 export function shareLink(episode: Episode, seconds?: number): string {
 	const params = new URLSearchParams({ s: episode.showSlug, e: episode.id, n: episode.showTitle });
@@ -207,7 +207,7 @@ export function shareLink(episode: Episode, seconds?: number): string {
 		byte.toString(16).padStart(2, '0'),
 	).join('');
 
-	return `https://idleberg.github.io/rinse-m8/#${hex}`;
+	return `https://rinse-m8.idleberg.com/${hex}`;
 }
 
 export function showOf(episode: Episode): Show {

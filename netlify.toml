@@ -1,0 +1,6 @@
+# The share page, published from web/ as it is, with link previews from netlify/functions/preview.ts
+[build]
+publish = "web"
+
+[functions]
+included_files = ["web/index.html"]
