@@ -66,35 +66,35 @@
 		{#if withTimestamp}
 			<!-- These drive the main player, so the timestamp is wherever it's playing -->
 			<div class="controls">
-				<div class="buttons">
-					<PlayButton />
-					<button type="button" disabled={!player.duration} onclick={() => player.seek(player.currentTime - skipSeconds)}>−{skipSeconds}s</button>
-					<button type="button" disabled={!player.duration} onclick={() => player.seek(player.currentTime + skipSeconds)}>+{skipSeconds}s</button>
-				</div>
+				<PlayButton />
 				<SeekBar />
-				<!-- Takes h:mm:ss, m:ss or seconds; anything else reverts to the playhead -->
-				<input
-					type="text"
-					class="time"
-					aria-label="Time"
-					value={timeText}
-					disabled={!player.duration}
-					onfocus={() => {
-						timeFocused = true;
-					}}
-					onblur={() => {
-						timeFocused = false;
-					}}
-					onchange={(e) => {
-						const seconds = parseTime(e.currentTarget.value);
+				<div class="buttons">
+					<button type="button" disabled={!player.duration} aria-label="Seek back {skipSeconds} seconds" onclick={() => player.seek(player.currentTime - skipSeconds)}>−</button>
+					<!-- Takes h:mm:ss, m:ss or seconds; anything else reverts to the playhead -->
+					<input
+						type="text"
+						class="time"
+						aria-label="Time"
+						value={timeText}
+						disabled={!player.duration}
+						onfocus={() => {
+							timeFocused = true;
+						}}
+						onblur={() => {
+							timeFocused = false;
+						}}
+						onchange={(e) => {
+							const seconds = parseTime(e.currentTarget.value);
 
-						if (seconds === null) {
-							e.currentTarget.value = formatTime(player.currentTime);
-						} else {
-							player.seek(seconds);
-						}
-					}}
-				/>
+							if (seconds === null) {
+								e.currentTarget.value = formatTime(player.currentTime);
+							} else {
+								player.seek(seconds);
+							}
+						}}
+					/>
+					<button type="button" disabled={!player.duration} aria-label="Seek forward {skipSeconds} seconds" onclick={() => player.seek(player.currentTime + skipSeconds)}>+</button>
+				</div>
 			</div>
 		{/if}
 	</div>
@@ -114,7 +114,7 @@
 		display: block;
 	}
 
-	/* Like the player bar's row: buttons, then the seek bar taking the rest, then the time */
+	/* Play, then the seek bar taking the rest, then the time between its skip buttons */
 	.controls {
 		display: flex;
 		gap: 1rem;
