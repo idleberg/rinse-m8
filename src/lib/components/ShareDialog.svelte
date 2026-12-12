@@ -69,7 +69,18 @@
 				<PlayButton />
 				<SeekBar />
 				<div class="buttons">
-					<button type="button" disabled={!player.duration} aria-label="Seek back {skipSeconds} seconds" onclick={() => player.seek(player.currentTime - skipSeconds)}>−</button>
+					<button
+						type="button"
+						class="icon"
+						aria-label="Seek back {skipSeconds} seconds"
+						title="Seek back {skipSeconds} seconds"
+						disabled={!player.duration}
+						onclick={() => player.seek(player.currentTime - skipSeconds)}
+					>
+						<svg viewBox="0 0 16 16" data-icon="seek-back" aria-hidden="true">
+							<path d="M8 3l-5 5 5 5M13 3l-5 5 5 5" />
+						</svg>
+					</button>
 					<!-- Takes h:mm:ss, m:ss or seconds; anything else reverts to the playhead -->
 					<input
 						type="text"
@@ -93,7 +104,18 @@
 							}
 						}}
 					/>
-					<button type="button" disabled={!player.duration} aria-label="Seek forward {skipSeconds} seconds" onclick={() => player.seek(player.currentTime + skipSeconds)}>+</button>
+					<button
+						type="button"
+						class="icon"
+						aria-label="Seek forward {skipSeconds} seconds"
+						title="Seek forward {skipSeconds} seconds"
+						disabled={!player.duration}
+						onclick={() => player.seek(player.currentTime + skipSeconds)}
+					>
+						<svg viewBox="0 0 16 16" data-icon="seek-forward" aria-hidden="true">
+							<path d="M3 3l5 5-5 5M8 3l5 5-5 5" />
+						</svg>
+					</button>
 				</div>
 			</div>
 		{/if}
