@@ -239,6 +239,40 @@ progress::-webkit-progress-value {
 	background: var(--fill, var(--ink));
 }
 
+/* Range inputs are outlined bars, filled with --fill up to a background size each bar sets, with a plain thumb */
+input[type="range"] {
+	appearance: none;
+	box-sizing: border-box;
+	margin: 0;
+	border: 1px solid currentColor;
+	background:
+		linear-gradient(var(--fill, var(--ink)), var(--fill, var(--ink))) left bottom / 0 0 no-repeat;
+	cursor: pointer;
+}
+
+input[type="range"]:disabled {
+	color: var(--muted);
+	cursor: default;
+}
+
+input[type="range"]::-webkit-slider-thumb {
+	appearance: none;
+	background: var(--ink);
+}
+
+/* SeekBar.svelte: thin, taking the rest of its row, filled up to `--progress` (0 to 1), with a 2px thumb. Qualified to
+   outrank the range input rule above. */
+input[type="range"].seek-bar {
+	flex: 1;
+	height: 0.5em;
+	background-size: calc(var(--progress) * 100%) 100%;
+}
+
+input[type="range"].seek-bar::-webkit-slider-thumb {
+	width: 2px;
+	height: calc(0.5em - 2px);
+}
+
 /* Buttons next to each other */
 .buttons {
 	display: flex;
@@ -290,6 +324,47 @@ label:has(input[type="checkbox"]) {
 label:has(input[type="checkbox"]:disabled),
 input[type="checkbox"]:disabled {
 	cursor: not-allowed;
+}
+
+/* A modal's box. What's New and the palette add their own sizes and colours. */
+dialog {
+	border: 1px solid currentColor;
+	padding: 0;
+	background: var(--paper);
+	color: var(--ink);
+}
+
+/* A dialog's parts, with a line between them */
+.dialog-header,
+.dialog-body {
+	background: linear-gradient(currentColor, currentColor) left bottom / 100% 1px no-repeat;
+}
+
+.dialog-header {
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+	gap: 2ch;
+	/* One more pixel below, since the line sits inside the padding */
+	padding: 0.25rem 1ch calc(0.25rem + 1px);
+}
+
+.dialog-header h2 {
+	margin: 0;
+	font-size: inherit;
+	text-transform: var(--case);
+}
+
+.dialog-body {
+	padding: 1rem 1ch;
+}
+
+.dialog-footer {
+	display: flex;
+	justify-content: flex-end;
+	align-items: center;
+	gap: 1ch;
+	padding: 0.5rem 1ch;
 }
 
 /* The dialogs' close button is the same square without the border. Its `[×]` text moves out of the box but stays the

@@ -3,6 +3,8 @@
 	import { on } from 'svelte/events';
 	import { prefersReducedMotion } from 'svelte/motion';
 	import Flyout from '#lib/components/Flyout.svelte';
+	import PlayButton from '#lib/components/PlayButton.svelte';
+	import SeekBar from '#lib/components/SeekBar.svelte';
 	import { downloads } from '#lib/downloads.svelte';
 	import { formatDate } from '#lib/episodes';
 	import { errors } from '#lib/errors.svelte';
@@ -79,7 +81,7 @@
 				}
 
 				event.preventDefault();
-				player.currentTime = Math.min(player.duration, Math.max(0, player.currentTime - (event.deltaY / wheelNotch) * wheelSeek));
+				player.seek(player.currentTime - (event.deltaY / wheelNotch) * wheelSeek);
 			},
 			{ passive: false },
 		);
@@ -170,19 +172,7 @@
 				</svg>
 			</button>
 		{/if}
-		{#if player.paused}
-			<button type="button" class="icon" aria-label="Play" title="Play" onclick={player.resume}>
-				<svg viewBox="0 0 16 16" data-icon="play" aria-hidden="true">
-					<path d="M4 2.5l9 5.5-9 5.5z" />
-				</svg>
-			</button>
-		{:else}
-			<button type="button" class="icon" aria-label="Pause" title="Pause" onclick={player.pause}>
-				<svg viewBox="0 0 16 16" data-icon="pause" aria-hidden="true">
-					<path d="M5 3v10M11 3v10" />
-				</svg>
-			</button>
-		{/if}
+		<PlayButton />
 		{#if layout === 'tab'}
 			<button type="button" class="icon" aria-label="Next" title="Next" disabled={!player.hasNext} onclick={player.skip}>
 				<svg viewBox="0 0 16 16" data-icon="next" aria-hidden="true">
@@ -196,20 +186,7 @@
 	{/if}
 	<!-- As tall as the row, so the wheel seeks without the pointer on the thin bar -->
 	<div class="seek" {@attach seekByWheel}>
-		<input
-			type="range"
-			class="seek-bar"
-			aria-label="Seek"
-			min="0"
-			max={player.duration || 0}
-			step="any"
-			disabled={!player.duration}
-			style:--progress={player.duration ? player.currentTime / player.duration : 0}
-			value={player.currentTime}
-			oninput={(e) => {
-				player.currentTime = e.currentTarget.valueAsNumber;
-			}}
-		/>
+		<SeekBar />
 	</div>
 	<button type="button" class="plain time" title={player.showRemaining ? 'Show elapsed time' : 'Show remaining time'} onclick={player.toggleTime}
 		><span class:hidden={!player.showRemaining}>-</span>{player.showRemaining
@@ -402,39 +379,7 @@
 		align-items: center;
 	}
 
-	/* Outlined bars, filled up to the playhead or the volume, with a thin thumb */
-	input {
-		appearance: none;
-		box-sizing: border-box;
-		margin: 0;
-		border: 1px solid currentColor;
-		background: linear-gradient(var(--fill, var(--ink)), var(--fill, var(--ink))) left bottom / 0 0 no-repeat;
-		cursor: pointer;
-	}
-
-	/* The row centres it, so it sits where the taller bar did */
-	.seek input {
-		flex: 1;
-		height: 0.5em;
-		background-size: calc(var(--progress) * 100%) 100%;
-	}
-
-	input:disabled {
-		color: var(--muted);
-		cursor: default;
-	}
-
-	input::-webkit-slider-thumb {
-		appearance: none;
-		background: var(--ink);
-	}
-
-	.seek input::-webkit-slider-thumb {
-		width: 2px;
-		height: calc(0.5em - 2px);
-	}
-
-	/* Vertical with the top as full volume, drawn over the content behind it. The button's top border closes it. The outer ring keeps the border apart from a page in the same colour, like the inverted Settings. */
+	/* Filled up to the volume. Vertical with the top as full volume, drawn over the content behind it. The button's top border closes it. The outer ring keeps the border apart from a page in the same colour, like the inverted Settings. */
 	.volume input {
 		display: none;
 		position: absolute;

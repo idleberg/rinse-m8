@@ -6,8 +6,10 @@
 	import DownloadStatus from '#lib/components/DownloadStatus.svelte';
 	import Palette from '#lib/components/Palette.svelte';
 	import Player from '#lib/components/Player.svelte';
+	import ShareDialog from '#lib/components/ShareDialog.svelte';
 	import UpdateBanner from '#lib/components/UpdateBanner.svelte';
 	import WhatsNew from '#lib/components/WhatsNew.svelte';
+	import { confirm } from '#lib/confirm.svelte';
 	import { directory } from '#lib/directory.svelte';
 	import { downloads } from '#lib/downloads.svelte';
 	import { available, type Episode, type Show, type ShowPage } from '#lib/episodes';
@@ -16,6 +18,7 @@
 	import { filters } from '#lib/filters.svelte';
 	import { lastfm } from '#lib/lastfm.svelte';
 	import { findLatest } from '#lib/latest.svelte';
+	import { formatTime } from '#lib/listen';
 	import { openShow, openTab, tabs } from '#lib/navigation';
 	import { player } from '#lib/player.svelte';
 	import { settings } from '#lib/settings.svelte';
@@ -57,18 +60,18 @@
 	listen<Show>('open-show', (event) => openShow(event.payload.slug)).catch(errors.report);
 
 	// A share link waits in the backend, so one that launched the app is taken once this listens. Its episode plays or
-	// queues as the Play behaviour setting says.
+	// queues as the Play behaviour setting says. A link with a time asks to play from there instead.
 	async function playLinkedEpisode() {
-		const link = await invoke<[string, string] | null>('take_opened_link');
+		const link = await invoke<[string, string, number | null] | null>('take_opened_link');
 
 		if (!link) {
 			return;
 		}
 
-		const [slug, id] = link;
+		const [slug, id, time] = link;
 
 		// Already playing: refetching and replaying would only reload the audio
-		if (id === player.playing) {
+		if (id === player.playing && time === null) {
 			toast.show("You're already playing this episode.");
 
 			return;
@@ -90,7 +93,22 @@
 			throw new Error("The shared episode can't be played.");
 		}
 
-		await player.playOrQueue(episode, true);
+		if (time === null) {
+			await player.playOrQueue(episode, true);
+
+			return;
+		}
+
+		const play = await confirm({
+			title: 'Play',
+			message: `Play ${episode.showTitle} from ${formatTime(time)}?`,
+			primaryAction: 'Play',
+			secondaryAction: 'Cancel',
+		});
+
+		if (play) {
+			await player.play(episode, time);
+		}
 	}
 
 	const playLinked = () => playLinkedEpisode().catch(errors.report);
@@ -197,6 +215,8 @@
 <Palette />
 
 <WhatsNew />
+
+<ShareDialog />
 
 <!-- Imported only in dev, so release builds drop the panel and its shortcut -->
 {#if import.meta.env.DEV}

@@ -37,6 +37,26 @@ export function formatTime(seconds: number) {
 	return new Date(seconds * millisecondsPerSecond).toISOString().slice(isoTimeStart, isoTimeEnd);
 }
 
+const secondsPerMinute = 60;
+/** Hours, minutes and seconds. */
+const maxTimeParts = 3;
+
+/** The seconds in a typed `h:mm:ss`, `m:ss` or `s`, the inverse of `formatTime`; null for anything else. */
+export function parseTime(text: string): number | null {
+	const parts = text.trim().split(':');
+	const [first = '', ...rest] = parts;
+
+	if (
+		parts.length > maxTimeParts ||
+		!/^\d+$/u.test(first) ||
+		!rest.every((part) => /^[0-5]\d$/u.test(part))
+	) {
+		return null;
+	}
+
+	return parts.reduce((total, part) => total * secondsPerMinute + Number(part), 0);
+}
+
 /** The repeat button's states, in the order clicking it cycles through them. */
 export const repeatModes = ['off', 'all', 'one'] as const;
 

@@ -60,7 +60,7 @@
 				<label><input type="checkbox" bind:checked={option.checked} disabled={option.disabled} /> {option.label}</label>
 			{/each}
 		</div>
-		<footer>
+		<footer class="dialog-footer">
 			<button type="submit" value="secondary" bind:this={secondary}>{confirmation.question?.secondaryAction}</button>
 			<button
 				type="submit"
@@ -75,38 +75,6 @@
 </dialog>
 
 <style>
-	dialog {
-		border: 1px solid currentColor;
-		padding: 0;
-		background: var(--paper);
-		color: var(--ink);
-	}
-
-	/* A line between the parts */
-	header,
-	.dialog-body {
-		background: linear-gradient(currentColor, currentColor) left bottom / 100% 1px no-repeat;
-	}
-
-	header {
-		display: flex;
-		justify-content: space-between;
-		align-items: center;
-		gap: 2ch;
-		/* One more pixel below, since the line sits inside the padding */
-		padding: 0.25rem 1ch calc(0.25rem + 1px);
-	}
-
-	h2 {
-		margin: 0;
-		font-size: inherit;
-		text-transform: var(--case);
-	}
-
-	.dialog-body {
-		padding: 1rem 1ch;
-	}
-
 	p {
 		margin: 0;
 	}
@@ -117,12 +85,5 @@
 
 	p + label {
 		margin-top: 0.5rem;
-	}
-
-	footer {
-		display: flex;
-		justify-content: flex-end;
-		gap: 1ch;
-		padding: 0.5rem 1ch;
 	}
 </style>

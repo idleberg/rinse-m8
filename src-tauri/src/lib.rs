@@ -28,8 +28,8 @@ static PLAYING: AtomicBool = AtomicBool::new(false);
 /// The tray menu's play/pause item, relabelled as playback starts and stops.
 static TOGGLE_ITEM: Mutex<Option<MenuItem<tauri::Wry>>> = Mutex::new(None);
 
-/// The show slug and episode id of the last opened share link, until the frontend takes them. A link that launches the app arrives before the frontend listens.
-static OPENED_LINK: Mutex<Option<(String, String)>> = Mutex::new(None);
+/// The show slug, episode id and time of the last opened share link, until the frontend takes them. A link that launches the app arrives before the frontend listens.
+static OPENED_LINK: Mutex<Option<(String, String, Option<u64>)>> = Mutex::new(None);
 
 /// Stops the pending Last.fm connect.
 static LASTFM_CANCEL: Mutex<Option<tokio::sync::oneshot::Sender<()>>> = Mutex::new(None);
@@ -944,13 +944,23 @@ fn share_link(url: &tauri::Url) -> Option<(String, String)> {
     (plain && !id.is_empty() && segments.next().is_none()).then_some((slug, id))
 }
 
+/// The time a share link starts at, `?t=<seconds>`, when it's a whole number of seconds.
+fn share_time(url: &tauri::Url) -> Option<u64> {
+    url.query_pairs()
+        .find(|(key, _)| key == "t")
+        .and_then(|(_, value)| value.parse().ok())
+}
+
 /// Keeps the first valid share link for the frontend to take, and tells it one is waiting. Other links do nothing.
 fn open_share_link(app: &tauri::AppHandle, urls: &[tauri::Url]) {
-    let Some(link) = urls.iter().find_map(share_link) else {
+    let Some(((slug, id), time)) = urls
+        .iter()
+        .find_map(|url| Some((share_link(url)?, share_time(url))))
+    else {
         return;
     };
 
-    *OPENED_LINK.lock().unwrap() = Some(link);
+    *OPENED_LINK.lock().unwrap() = Some((slug, id, time));
     show_window(app);
 
     if let Err(e) = app.emit("open-link", ()) {
@@ -958,9 +968,9 @@ fn open_share_link(app: &tauri::AppHandle, urls: &[tauri::Url]) {
     }
 }
 
-/// Hands the frontend the show slug and episode id of the last opened share link, once.
+/// Hands the frontend the show slug, episode id and time of the last opened share link, once.
 #[tauri::command]
-fn take_opened_link() -> Option<(String, String)> {
+fn take_opened_link() -> Option<(String, String, Option<u64>)> {
     OPENED_LINK.lock().unwrap().take()
 }
 
@@ -1587,6 +1597,30 @@ mod tests {
     fn a_dot_dot_segment_resolves_before_it_reaches_the_slug() {
         assert_eq!(slug("rinse-m8://shows/../x/1").as_deref(), Some("x"));
         assert_eq!(slug("rinse-m8://shows/%2E%2E/x/1").as_deref(), Some("x"));
+    }
+
+    fn time(link: &str) -> Option<u64> {
+        share_time(&tauri::Url::parse(link).unwrap())
+    }
+
+    #[test]
+    fn a_share_link_with_a_whole_number_of_seconds_names_its_time() {
+        assert_eq!(time("m8://shows/hessle-audio/123?t=90"), Some(90));
+    }
+
+    #[test]
+    fn a_share_link_without_a_whole_number_of_seconds_names_no_time() {
+        assert_eq!(time("m8://shows/hessle-audio/123?t=abc"), None);
+        assert_eq!(time("m8://shows/hessle-audio/123?t=-1"), None);
+        assert_eq!(time("m8://shows/hessle-audio/123"), None);
+    }
+
+    #[test]
+    fn a_share_link_with_a_time_names_its_show_and_episode() {
+        assert_eq!(
+            link("m8://shows/hessle-audio/123?t=90"),
+            Some(("hessle-audio".into(), "123".into()))
+        );
     }
 
     #[test]

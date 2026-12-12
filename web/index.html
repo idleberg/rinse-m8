@@ -81,13 +81,23 @@
 		</p>
 
 		<script type="module">
-			import { shareLink } from './decode.js';
+			import { readShare } from './decode.js';
 
-			const link = shareLink(location.hash);
+			const share = readShare(location.hash);
 
-			if (link) {
+			if (share) {
+				const { link, name, tune } = share;
 				const shared = document.querySelector('#shared');
 				const anchor = shared.children[1].appendChild(document.createElement('a'));
+
+				if (name) {
+					document.title = `${name} | Rinse M8`;
+				}
+
+				if (tune) {
+					shared.children[0].textContent =
+						"Your mate's found a tune in this show you need to hear.";
+				}
 
 				anchor.href = link;
 				anchor.textContent = link;

@@ -1,7 +1,13 @@
 /// <reference types="bun" />
 
 import { expect, test as it } from 'bun:test';
-import { shareLink } from '../../web/decode.js';
+import { readShare } from '../../web/decode.js';
+
+const shareLink = (hash: string) => readShare(hash)?.link ?? null;
+const showName = (hash: string) => readShare(hash)?.name ?? null;
+
+const hexHash = (text: string) =>
+	`#${Array.from(new TextEncoder().encode(text), (byte) => byte.toString(16).padStart(2, '0')).join('')}`;
 
 it('turns a hex hash into the m8:// link of its path', () => {
 	expect(shareLink('#73686f77732f686573736c652d617564696f2f313233')).toBe(
@@ -22,6 +28,46 @@ it('has no link without a hash, or with one that isn’t lowercase hex bytes', (
 });
 
 it('keeps the m8:// scheme whatever the hash decodes to', () => {
-	// javascript:alert(1)
-	expect(shareLink('#6a6176617363726970743a616c657274283129')).toBe('m8://javascript:alert(1)');
+	// javascript:alert(1), which is neither a legacy path nor search params with `s` and `e`
+	expect(shareLink('#6a6176617363726970743a616c657274283129')).toBeNull();
+	expect(shareLink(hexHash('s=javascript:alert(1)&e=../../x'))).toBe(
+		'm8://shows/javascript%3Aalert(1)/..%2F..%2Fx',
+	);
+});
+
+// Hex of `s=hessle-audio&e=123&n=Hessle+Audio`
+const hessle = '#733d686573736c652d617564696f26653d313233266e3d486573736c652b417564696f';
+
+it('turns a search-param hash into the m8:// link of its show slug and episode id', () => {
+	expect(shareLink(hessle)).toBe('m8://shows/hessle-audio/123');
+});
+
+it('has no link for search params without a show slug or episode id', () => {
+	for (const text of ['e=123&n=Hessle+Audio', 's=hessle-audio', 's=&e=123', 'n=Hessle+Audio']) {
+		expect(shareLink(hexHash(text))).toBeNull();
+	}
+});
+
+it('forwards whole, non-negative seconds as t, and drops any other t', () => {
+	expect(shareLink(hexHash('s=hessle-audio&e=123&t=90'))).toBe('m8://shows/hessle-audio/123?t=90');
+	expect(shareLink(hexHash('s=hessle-audio&e=123&t=0'))).toBe('m8://shows/hessle-audio/123?t=0');
+	expect(readShare(hexHash('s=hessle-audio&e=123&t=90'))?.tune).toBe(true);
+	expect(readShare(hexHash('s=hessle-audio&e=123&t=-1'))?.tune).toBe(false);
+	expect(readShare(hexHash('shows/hessle-audio/123?t=90'))?.tune).toBe(false);
+
+	for (const t of ['abc', '-1', '1.5', '', '90&x=1', ' 90']) {
+		expect(shareLink(hexHash(`s=hessle-audio&e=123&t=${encodeURIComponent(t)}`))).toBe(
+			'm8://shows/hessle-audio/123',
+		);
+	}
+});
+
+it('names the show from n as written, and has no name without one or for a legacy path', () => {
+	expect(showName(hessle)).toBe('Hessle Audio');
+	expect(showName(hexHash('s=x&e=1&n=Tom+%26+Jerry+%3Cb%3E+Chlo%C3%A9'))).toBe(
+		'Tom & Jerry <b> Chloé',
+	);
+	expect(showName(hexHash('s=hessle-audio&e=123'))).toBeNull();
+	expect(showName(hexHash('shows/hessle-audio/123?n=x'))).toBeNull();
+	expect(showName('#zz')).toBeNull();
 });

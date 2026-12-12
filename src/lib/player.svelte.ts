@@ -172,8 +172,9 @@ class Player {
 
 	// Arrow functions, so they can be passed as callbacks such as `onclick={player.pause}`
 
-	/** Resumes the current episode, or starts another from the beginning. */
-	play = (chosen: Episode) => this.#play(chosen).catch(errors.report);
+	/** Resumes the current episode, or starts another from the beginning. With `at`, a share link's time in seconds,
+	 * either plays from there. */
+	play = (chosen: Episode, at?: number) => this.#play(chosen, false, at).catch(errors.report);
 
 	/** PLAY on an episode row. While another episode plays, it plays, queues or asks, as the Play behaviour setting
 	 * says. Otherwise it just plays. A share link has no row to click, so with `alwaysAsk` it asks even when idle. */
@@ -224,6 +225,11 @@ class Player {
 	resume = () => this.episode && this.play(this.episode);
 
 	pause = () => this.audio?.pause();
+
+	/** Seeks to `seconds`, kept within the episode. */
+	seek = (seconds: number) => {
+		this.currentTime = Math.min(this.duration, Math.max(0, seconds));
+	};
 
 	/** Waits for the stored queue, so loading it can't drop the new episode. */
 	enqueue = async (...added: Episode[]) => {
@@ -639,7 +645,7 @@ class Player {
 	}
 
 	/** Going back doesn't add the current episode to the history. */
-	async #play(chosen: Episode, back = false) {
+	async #play(chosen: Episode, back = false, at?: number) {
 		await this.#ready;
 
 		// Queued and past episodes are stored copies, which can predate the cache's artwork and mp3
@@ -664,6 +670,16 @@ class Player {
 		this.#file = file;
 		this.episode = next;
 		await tick();
+
+		// A source that's still loading starts there once its metadata loads, a loaded one seeks now
+		if (at !== undefined) {
+			this.#position = at;
+
+			if (this.audio?.readyState) {
+				this.audio.currentTime = at;
+			}
+		}
+
 		await this.#save('lastPlayed', next.id);
 
 		// Switching episodes while one is still loading aborts its play()

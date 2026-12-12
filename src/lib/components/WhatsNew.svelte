@@ -83,7 +83,7 @@
 			<button type="submit" class="plain dialog-close" aria-label="Close">[×]</button>
 		</header>
 		<div class="notes dialog-body">{@html page?.html}</div>
-		<footer>
+		<footer class="dialog-footer">
 			<!-- Newest first, so Newer goes back and Older goes on -->
 			{#if pages.length > 1}
 				<div class="buttons">
@@ -110,7 +110,6 @@
 	dialog {
 		width: 66ch;
 		max-width: calc(100% - 2rem);
-		padding: 0;
 		/* Redefined, so hovered buttons invert to white on blue */
 		--ink: white;
 		--paper: var(--info);
@@ -119,32 +118,10 @@
 		color: var(--ink);
 	}
 
-	/* A line between the parts */
-	header,
-	.notes {
-		background: linear-gradient(currentColor, currentColor) left bottom / 100% 1px no-repeat;
-	}
-
-	header {
-		display: flex;
-		justify-content: space-between;
-		align-items: center;
-		gap: 2ch;
-		/* One more pixel below, since the line sits inside the padding */
-		padding: 0.25rem 1ch calc(0.25rem + 1px);
-	}
-
-	h2 {
-		margin: 0;
-		font-size: inherit;
-		text-transform: var(--case);
-	}
-
 	/* Long notes scroll, keeping the header and OK in view */
 	.notes {
 		max-height: 50vh;
 		overflow: auto;
-		padding: 1rem 1ch;
 	}
 
 	/* The accent red is unreadable on blue */
@@ -158,13 +135,6 @@
 
 	.notes > :global(:last-child) {
 		margin-bottom: 0;
-	}
-
-	footer {
-		display: flex;
-		justify-content: flex-end;
-		align-items: center;
-		padding: 0.5rem 1ch;
 	}
 
 	/* Paging on the left, when there is any, and OK on the right */

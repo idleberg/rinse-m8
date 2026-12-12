@@ -1,10 +1,12 @@
 <script lang="ts">
 	import { openUrl } from '@tauri-apps/plugin-opener';
 	import type { Snippet } from 'svelte';
+	import { copyLink } from '#lib/clipboard';
 	import { type Episode, shareLink, webPage } from '#lib/episodes';
 	import { errors } from '#lib/errors.svelte';
 	import { placeFlyout } from '#lib/flyout';
-	import { toast } from '#lib/toast.svelte';
+	import { player } from '#lib/player.svelte';
+	import { sharing } from '#lib/share.svelte';
 
 	/** The row's entries, as buttons with `role="menuitem"` or `role="menuitemcheckbox"`; the default entries for
 	 * `episode` follow them. Choosing one closes the flyout. */
@@ -19,18 +21,6 @@
 	let open = $state(false);
 
 	const entries = () => [...menu.querySelectorAll<HTMLButtonElement>('[role^="menuitem"]:not(:disabled)')];
-
-	async function copy(text: string) {
-		try {
-			await navigator.clipboard.writeText(text);
-		} catch (e) {
-			errors.report(e);
-
-			return;
-		}
-
-		toast.show('Link copied to clipboard');
-	}
 </script>
 
 <!-- A fixed flyout would drift from its trigger as the page scrolls. Captured, since scroll events from <main> don't
@@ -125,12 +115,17 @@
 		type="button"
 		role="menuitem"
 		disabled={!episode.mp3}
-		onclick={() => episode.mp3 && copy(episode.mp3)}
+		onclick={() => episode.mp3 && copyLink(episode.mp3)}
 	>
 		Copy download link
 	</button>
-	<!-- Copies a share page link that forwards to an m8:// link, which plays or queues the episode in another M8's app -->
-	<button type="button" role="menuitem" onclick={() => copy(shareLink(episode))}>
+	<!-- Copies a share page link that forwards to an m8:// link, which plays or queues the episode in another M8's app. The
+	     main player's episode opens the share dialog instead, which can add the playhead. -->
+	<button
+		type="button"
+		role="menuitem"
+		onclick={() => (player.episode?.id === episode.id ? sharing.open(episode, trigger) : copyLink(shareLink(episode)))}
+	>
 		Share with M8
 	</button>
 </div>

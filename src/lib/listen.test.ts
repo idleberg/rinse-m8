@@ -5,6 +5,7 @@ import {
 	countPlayAfter,
 	formatTime,
 	heardBetween,
+	parseTime,
 	parseVolume,
 	scrobbleAfter,
 	volumeBars,
@@ -49,6 +50,36 @@ it('counts a play of an episode of unknown length after 15 minutes', () => {
 
 it('formats a playhead as hours, minutes and seconds', () => {
 	expect(formatTime(3725.9)).toBe('1:02:05');
+});
+
+it('reads a typed time as h:mm:ss, m:ss or seconds', () => {
+	expect(parseTime('1:02:05')).toBe(3725);
+	expect(parseTime('0:00:00')).toBe(0);
+	expect(parseTime('2:05')).toBe(125);
+	expect(parseTime('90:00')).toBe(5400);
+	expect(parseTime('90')).toBe(90);
+	expect(parseTime(' 1:30 ')).toBe(90);
+	expect(parseTime(formatTime(3725))).toBe(3725);
+});
+
+it('reads no time from anything else', () => {
+	for (const text of [
+		'',
+		':',
+		'abc',
+		'1:2',
+		'1:60',
+		'1:00:60',
+		'1:2:03',
+		'1:02:03:04',
+		'-5',
+		'1.5',
+		'1:',
+		':30',
+		'1e3',
+	]) {
+		expect(parseTime(text)).toBeNull();
+	}
 });
 
 it('restores a stored volume', () => {

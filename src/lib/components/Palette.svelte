@@ -176,13 +176,9 @@
 	dialog {
 		width: min(72ch, calc(100vw - 4rem));
 		margin-top: 15vh;
-		border: 1px solid currentColor;
-		padding: 0;
 
 		/* Only the list scrolls: a modal dialog scrolls itself by default, here for the status' margin */
 		overflow: hidden;
-		background: var(--paper);
-		color: var(--ink);
 		text-transform: var(--case);
 	}
 

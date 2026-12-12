@@ -194,11 +194,16 @@ export function webPage(episode: Episode): string {
 }
 
 /** The link to the share page that forwards to `m8://shows/<showSlug>/<episodeId>`, which plays or queues the episode in Rinse M8, as the Play behaviour
- * setting says. The hash is the Base16 of that path, so linkifiers in chat and mail apps keep it whole. It names the episode by id, since older cached
- * episodes have no slug. */
-export function shareLink(episode: Episode): string {
-	const path = `shows/${encodeURIComponent(episode.showSlug)}/${encodeURIComponent(episode.id)}`;
-	const hex = Array.from(new TextEncoder().encode(path), (byte) =>
+ * setting says. The hash is the Base16 of search params, so linkifiers in chat and mail apps keep it whole: `s` the show slug, `e` the episode id, `n`
+ * the show's name, and `t` the whole seconds to start at, when given. It names the episode by id, since older cached episodes have no slug. */
+export function shareLink(episode: Episode, seconds?: number): string {
+	const params = new URLSearchParams({ s: episode.showSlug, e: episode.id, n: episode.showTitle });
+
+	if (seconds !== undefined) {
+		params.set('t', String(Math.floor(seconds)));
+	}
+
+	const hex = Array.from(new TextEncoder().encode(params.toString()), (byte) =>
 		byte.toString(16).padStart(2, '0'),
 	).join('');
 
