@@ -34,6 +34,18 @@ _Avoid_: Show list, artists
 The screen for a single show, listing its known episodes.
 _Avoid_: Show page, show detail
 
+**Repeat**:
+An episode with the same mp3 as another episode of a different id, date or time. Rinse flags some repeats as rebroadcasts and not others.
+_Avoid_: Duplicate, re-run
+
+**Rebroadcast**:
+A repeat that Rinse flags as one. Rinse's show listing leaves it out, and "hide rebroadcasts" hides it.
+_Avoid_: Repeat, when the flag is meant
+
+**Original**:
+The earliest episode with a repeat's mp3 that isn't a rebroadcast. The share link of a rebroadcast names the original.
+_Avoid_: First airing, source episode
+
 **Share link**:
 An `https://rinse-m8.idleberg.com/<hex>` link, copied with "Share with M8" in an episode's flyout. `<hex>` encodes search params: the show slug, episode id and show name, and optionally a time in seconds. The share page forwards them to `m8://shows/<showSlug>/<episodeId>`, which plays or queues the episode in Rinse M8, as the Play behaviour setting says. With a time, the link ends in `?t=<seconds>`, and Rinse M8 asks before playing the episode from that time. Chat apps preview the link with the show's name, which a Netlify Function puts in the page's tags. Older `https://idleberg.github.io/rinse-m8/#<hex>` links still open there, without the preview, and so do the oldest, whose `<hex>` encodes that path itself.
 _Avoid_: Deep link, app link, invite

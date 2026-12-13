@@ -195,9 +195,11 @@ export function webPage(episode: Episode): string {
 
 /** The link to the share page that forwards to `m8://shows/<showSlug>/<episodeId>`, which plays or queues the episode in Rinse M8, as the Play behaviour
  * setting says. The path is the Base16 of search params, so linkifiers in chat and mail apps keep it whole: `s` the show slug, `e` the episode id, `n`
- * the show's name, and `t` the whole seconds to start at, when given. It names the episode by id, since older cached episodes have no slug. */
-export function shareLink(episode: Episode, seconds?: number): string {
-	const params = new URLSearchParams({ s: episode.showSlug, e: episode.id, n: episode.showTitle });
+ * the show's name, and `t` the whole seconds to start at, when given. It names the episode by id, since older cached episodes have no slug. A flagged
+ * rebroadcast names its `original` in `cache` instead, which the show endpoint lists. */
+export function shareLink(episode: Episode, cache: Episode[], seconds?: number): string {
+	const shared = episode.rebroadcast ? (original(episode, cache) ?? episode) : episode;
+	const params = new URLSearchParams({ s: shared.showSlug, e: shared.id, n: shared.showTitle });
 
 	if (seconds !== undefined) {
 		params.set('t', String(Math.floor(seconds)));
@@ -208,6 +210,14 @@ export function shareLink(episode: Episode, seconds?: number): string {
 	).join('');
 
 	return `https://rinse-m8.idleberg.com/${hex}`;
+}
+
+/** The episode's original in `cache`: the earliest, by date then time, with its `mp3` that isn't a rebroadcast. Matched by `mp3`, since Rinse doesn't
+ * flag every repeat; `downloaded_file` in rinse.rs matches downloads the same way. */
+function original(episode: Episode, cache: Episode[]): Episode | undefined {
+	return cache
+		.filter((other) => episode.mp3 !== null && other.mp3 === episode.mp3 && !other.rebroadcast)
+		.toSorted((a, b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time))[0];
 }
 
 export function showOf(episode: Episode): Show {

@@ -89,7 +89,12 @@
 			episode = cache.find((e) => e.id === id);
 		}
 
-		if (!(episode && available(episode))) {
+		// Rinse's show endpoint leaves out flagged rebroadcasts, and a link with one's id carries nothing that finds the original
+		if (!episode) {
+			throw new Error("Rinse doesn't list this episode, so it can't be played.");
+		}
+
+		if (!available(episode)) {
 			throw new Error("The shared episode can't be played.");
 		}
 

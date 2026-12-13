@@ -220,7 +220,10 @@ async fn recheck_mp3(app: tauri::AppHandle, id: String) -> Result<Vec<rinse::Epi
 fn download(app: tauri::AppHandle, episode: rinse::Episode) -> Result<(), String> {
     let settings = load_settings(&app, serde_json::Map::new())?;
 
-    if settings.downloaded_file(&episode).is_some() {
+    if settings
+        .downloaded_file(&episode, &load_episodes(&app)?)
+        .is_some()
+    {
         update_downloads(&app, |queue| queue.mark_downloaded(episode.id));
 
         return Ok(());
@@ -296,10 +299,10 @@ async fn get_previous_downloads(app: tauri::AppHandle) -> Result<Vec<PreviousDow
         .clone();
     let cache = load_episodes(&app)?;
 
-    Ok(rinse::previous_downloads(&downloaded, cache)
+    Ok(rinse::previous_downloads(&downloaded, &cache)
         .into_iter()
         .map(|episode| PreviousDownload {
-            file: settings.downloaded_file(&episode),
+            file: settings.downloaded_file(&episode, &cache),
             episode,
         })
         .collect())
@@ -312,10 +315,16 @@ async fn get_downloaded_files(
     episodes: Vec<rinse::Episode>,
 ) -> Result<BTreeMap<String, PathBuf>, String> {
     let settings = load_settings(&app, serde_json::Map::new())?;
+    let cache = load_episodes(&app)?;
 
     Ok(episodes
         .into_iter()
-        .filter_map(|episode| Some((episode.id.clone(), settings.downloaded_file(&episode)?)))
+        .filter_map(|episode| {
+            Some((
+                episode.id.clone(),
+                settings.downloaded_file(&episode, &cache)?,
+            ))
+        })
         .collect())
 }
 
@@ -326,7 +335,7 @@ async fn local_file(
     episode: rinse::Episode,
 ) -> Result<Option<PathBuf>, String> {
     let settings = load_settings(&app, serde_json::Map::new())?;
-    let Some(file) = settings.downloaded_file(&episode) else {
+    let Some(file) = settings.downloaded_file(&episode, &load_episodes(&app)?) else {
         return Ok(None);
     };
 

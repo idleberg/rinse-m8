@@ -2,7 +2,8 @@
 	import { openUrl } from '@tauri-apps/plugin-opener';
 	import type { Snippet } from 'svelte';
 	import { copyLink } from '#lib/clipboard';
-	import { type Episode, shareLink, webPage } from '#lib/episodes';
+	import { type Episode, webPage } from '#lib/episodes';
+	import { episodes } from '#lib/episodes.svelte';
 	import { errors } from '#lib/errors.svelte';
 	import { placeFlyout } from '#lib/flyout';
 	import { player } from '#lib/player.svelte';
@@ -124,7 +125,7 @@
 	<button
 		type="button"
 		role="menuitem"
-		onclick={() => (player.episode?.id === episode.id ? sharing.open(episode, trigger) : copyLink(shareLink(episode)))}
+		onclick={() => (player.episode?.id === episode.id ? sharing.open(episode, trigger) : copyLink(episodes.shareLink(episode)))}
 	>
 		Share with M8
 	</button>

@@ -395,13 +395,13 @@ pub fn new_episodes(
 }
 
 /// The `downloaded` episodes found in `cache`, most recently downloaded first. Ids the cache lacks are left out.
-pub fn previous_downloads(downloaded: &[String], cache: Vec<Episode>) -> Vec<Episode> {
-    let mut cache: BTreeMap<_, _> = cache.into_iter().map(|e| (e.id.clone(), e)).collect();
+pub fn previous_downloads(downloaded: &[String], cache: &[Episode]) -> Vec<Episode> {
+    let mut cache: BTreeMap<_, _> = cache.iter().map(|e| (&e.id, e)).collect();
 
     downloaded
         .iter()
         .rev()
-        .filter_map(|id| cache.remove(id))
+        .filter_map(|id| cache.remove(id).cloned())
         .collect()
 }
 
@@ -859,7 +859,7 @@ pub async fn fetch_schedule() -> Result<Vec<Episode>, String> {
     Ok(episodes)
 }
 
-/// The show's details and its ~30 most recent episodes.
+/// The show's details and every episode of it that isn't flagged as a rebroadcast.
 pub async fn fetch_show(slug: &str) -> Result<ShowPage, String> {
     let json = fetch_text(&format!("https://www.rinse.fm/api/query/v1/shows/{slug}")).await?;
 
@@ -1454,9 +1454,27 @@ pub fn save_folder(folder: &Path, episode: &Episode, group_by_show: bool) -> Pat
 }
 
 /// Where the episode's download sits, if it's under its `file_name` in `folder` or in its `show_folder` there; the
-/// place `group_by_show` saves to wins. Paths aren't tracked, so a file that was moved, renamed or saved to an
-/// earlier folder isn't found.
-pub fn downloaded_file(folder: &Path, episode: &Episode, group_by_show: bool) -> Option<PathBuf> {
+/// place `group_by_show` saves to wins. Without one, the download of any repeat in `cache` with the same `mp3`, flagged
+/// as a rebroadcast or not; `original` in episodes.ts matches episodes by `mp3` for share links. Paths aren't tracked, so a file that
+/// was moved, renamed or saved to an earlier folder isn't found.
+pub fn downloaded_file(
+    folder: &Path,
+    episode: &Episode,
+    group_by_show: bool,
+    cache: &[Episode],
+) -> Option<PathBuf> {
+    file_named_for(folder, episode, group_by_show).or_else(|| {
+        let mp3 = episode.mp3.as_ref()?;
+
+        cache
+            .iter()
+            .filter(|e| e.id != episode.id && e.mp3.as_ref() == Some(mp3))
+            .find_map(|e| file_named_for(folder, e, group_by_show))
+    })
+}
+
+/// The episode's download under its own `file_name`, as `downloaded_file` looks for it.
+fn file_named_for(folder: &Path, episode: &Episode, group_by_show: bool) -> Option<PathBuf> {
     let name = file_name(episode);
 
     [group_by_show, !group_by_show]
@@ -1533,8 +1551,8 @@ fn owner<'a>(candidates: &[&'a Episode], downloaded: &[String]) -> Option<&'a Ep
 
 impl Settings {
     /// The episode's `downloaded_file` in the download folder, if there is one.
-    pub fn downloaded_file(&self, episode: &Episode) -> Option<PathBuf> {
-        downloaded_file(self.folder()?, episode, self.group_by_show)
+    pub fn downloaded_file(&self, episode: &Episode, cache: &[Episode]) -> Option<PathBuf> {
+        downloaded_file(self.folder()?, episode, self.group_by_show, cache)
     }
 }
 
@@ -2590,7 +2608,7 @@ mod tests {
         // 2315290 aired later, but was downloaded first
         let downloaded = ["2315290".into(), "missing".into(), "2241796".into()];
 
-        let ids: Vec<_> = previous_downloads(&downloaded, show_fixture())
+        let ids: Vec<_> = previous_downloads(&downloaded, &show_fixture())
             .into_iter()
             .map(|e| e.id)
             .collect();
@@ -2616,14 +2634,45 @@ mod tests {
 
         std::fs::create_dir_all(&folder).unwrap();
 
-        assert_eq!(downloaded_file(&folder, &episode, false), None);
+        assert_eq!(downloaded_file(&folder, &episode, false, &[]), None);
 
         std::fs::write(folder.join(file_name(&episode)), []).unwrap();
 
         assert_eq!(
-            downloaded_file(&folder, &episode, false),
+            downloaded_file(&folder, &episode, false, &[]),
             Some(folder.join(file_name(&episode)))
         );
+        std::fs::remove_dir_all(&folder).unwrap();
+    }
+
+    #[test]
+    fn a_repeat_is_found_under_the_file_of_an_episode_with_its_mp3() {
+        let folder = std::env::temp_dir().join(format!("rinse-repeat-{}", std::process::id()));
+        let original = Episode {
+            mp3: Some("https://replay.rinse.fm/swu/Pinch051126.mp3".into()),
+            ..episode("2315290")
+        };
+        let repeat = Episode {
+            id: "2319855".into(),
+            date: "2026-11-07".into(),
+            rebroadcast: true,
+            ..original.clone()
+        };
+        let other = Episode {
+            id: "2319856".into(),
+            mp3: Some("https://replay.rinse.fm/swu/Other.mp3".into()),
+            ..original.clone()
+        };
+        let cache = [original.clone(), repeat.clone(), other.clone()];
+
+        std::fs::create_dir_all(&folder).unwrap();
+        std::fs::write(folder.join(file_name(&original)), []).unwrap();
+
+        assert_eq!(
+            downloaded_file(&folder, &repeat, false, &cache),
+            Some(folder.join(file_name(&original)))
+        );
+        assert_eq!(downloaded_file(&folder, &other, false, &cache), None);
         std::fs::remove_dir_all(&folder).unwrap();
     }
 
@@ -2640,10 +2689,10 @@ mod tests {
         std::fs::write(folder.join(file_name(&downloaded)), []).unwrap();
 
         assert_eq!(
-            downloaded_file(&folder, &downloaded, false),
+            downloaded_file(&folder, &downloaded, false, &[]),
             Some(folder.join("Rinse France Guest Show - 2026-10-29 2318258.mp3"))
         );
-        assert_eq!(downloaded_file(&folder, &other, false), None);
+        assert_eq!(downloaded_file(&folder, &other, false, &[]), None);
         std::fs::remove_dir_all(&folder).unwrap();
     }
 
@@ -2801,11 +2850,11 @@ mod tests {
         let episode = episode("2315290");
         let mut settings = Settings::default();
 
-        assert_eq!(settings.downloaded_file(&episode), None);
+        assert_eq!(settings.downloaded_file(&episode, &[]), None);
 
         settings.download_folder = Some(folder);
 
-        assert_eq!(settings.downloaded_file(&episode), None);
+        assert_eq!(settings.downloaded_file(&episode, &[]), None);
     }
 
     #[test]
@@ -2833,8 +2882,8 @@ mod tests {
         std::fs::write(&flat, []).unwrap();
         std::fs::write(&grouped, []).unwrap();
 
-        assert_eq!(downloaded_file(&folder, &episode, false), Some(flat));
-        assert_eq!(downloaded_file(&folder, &episode, true), Some(grouped));
+        assert_eq!(downloaded_file(&folder, &episode, false, &[]), Some(flat));
+        assert_eq!(downloaded_file(&folder, &episode, true, &[]), Some(grouped));
         std::fs::remove_dir_all(&folder).unwrap();
     }
 
@@ -2849,12 +2898,12 @@ mod tests {
 
         std::fs::create_dir_all(&show).unwrap();
 
-        assert_eq!(downloaded_file(&folder, &episode, false), None);
+        assert_eq!(downloaded_file(&folder, &episode, false, &[]), None);
 
         std::fs::write(show.join("AB CDE - 2026-10-25 2315290.mp3"), []).unwrap();
 
         assert_eq!(
-            downloaded_file(&folder, &episode, false),
+            downloaded_file(&folder, &episode, false, &[]),
             Some(show.join("AB CDE - 2026-10-25 2315290.mp3"))
         );
         std::fs::remove_dir_all(&folder).unwrap();

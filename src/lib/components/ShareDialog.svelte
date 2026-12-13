@@ -3,7 +3,7 @@
 	import { copyLink } from '#lib/clipboard';
 	import PlayButton from '#lib/components/PlayButton.svelte';
 	import SeekBar from '#lib/components/SeekBar.svelte';
-	import { shareLink } from '#lib/episodes';
+	import { episodes } from '#lib/episodes.svelte';
 	import { formatTime, parseTime } from '#lib/listen';
 	import { player } from '#lib/player.svelte';
 	import { sharing } from '#lib/share.svelte';
@@ -40,7 +40,7 @@
 
 	function copy() {
 		if (sharing.episode) {
-			copyLink(shareLink(sharing.episode, withTimestamp ? player.currentTime : undefined));
+			copyLink(episodes.shareLink(sharing.episode, withTimestamp ? player.currentTime : undefined));
 		}
 
 		dialog.close();

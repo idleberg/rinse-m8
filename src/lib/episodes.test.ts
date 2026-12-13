@@ -72,10 +72,13 @@ it("the web page is the episode's page, or its show's page for an episode withou
 // Decoded by the share page, then read back like share_link in lib.rs: the host, then the show slug and episode id as path segments
 it("a share link is an https link to the share page, whose hex path decodes to the episode's m8:// link", () => {
 	const url = new URL(
-		shareLink({
-			...episode('a b/c%', '2026-10-01', 'Tom & Jerry + <b> Chloé'),
-			showSlug: 'chloé/%',
-		}),
+		shareLink(
+			{
+				...episode('a b/c%', '2026-10-01', 'Tom & Jerry + <b> Chloé'),
+				showSlug: 'chloé/%',
+			},
+			[],
+		),
 	);
 
 	expect(url.origin).toBe('https://rinse-m8.idleberg.com');
@@ -90,7 +93,7 @@ it("a share link is an https link to the share page, whose hex path decodes to t
 
 it('a share link path is the hex of its show slug, episode id and show name as search params', () => {
 	const url = new URL(
-		shareLink({ ...episode('123', '2026-10-01', 'Hessle Audio'), showSlug: 'hessle-audio' }),
+		shareLink({ ...episode('123', '2026-10-01', 'Hessle Audio'), showSlug: 'hessle-audio' }, []),
 	);
 
 	// s=hessle-audio&e=123&n=Hessle+Audio
@@ -102,11 +105,54 @@ it('a share link path is the hex of its show slug, episode id and show name as s
 it('a share link with seconds carries them as whole seconds in t', () => {
 	const hessle = { ...episode('123', '2026-10-01', 'Hessle Audio'), showSlug: 'hessle-audio' };
 
-	expect(readShare(new URL(shareLink(hessle, 90.7)).pathname)?.link).toBe(
+	expect(readShare(new URL(shareLink(hessle, [], 90.7)).pathname)?.link).toBe(
 		'm8://shows/hessle-audio/123?t=90',
 	);
-	expect(readShare(new URL(shareLink(hessle, 0)).pathname)?.link).toBe(
+	expect(readShare(new URL(shareLink(hessle, [], 0)).pathname)?.link).toBe(
 		'm8://shows/hessle-audio/123?t=0',
+	);
+});
+
+// Rinse puts one mp3 on repeats, and the show endpoint lists none flagged as a rebroadcast
+it('a flagged rebroadcast shares the earliest unflagged cached episode with its mp3, and keeps its t', () => {
+	const mp3 = 'https://replay.rinse.fm/swu/Pinch051126.mp3';
+	const pinch = (id: string, date: string, time: string, rebroadcast: boolean): Episode => ({
+		...episode(id, date, 'Pinch'),
+		showSlug: 'pinch',
+		time,
+		rebroadcast,
+		mp3,
+	});
+	const rebroadcast = pinch('2319855', '2026-11-07', '01:00', true);
+	const cache = [
+		rebroadcast,
+		pinch('2318770', '2026-11-05', '21:00', false),
+		pinch('2318700', '2026-11-04', '19:00', true),
+		pinch('2318769', '2026-11-05', '19:00', false),
+		{
+			...pinch('2310000', '2026-10-01', '19:00', false),
+			mp3: 'https://replay.rinse.fm/swu/Other.mp3',
+		},
+	];
+
+	expect(readShare(new URL(shareLink(rebroadcast, cache, 90)).pathname)?.link).toBe(
+		'm8://shows/pinch/2318769?t=90',
+	);
+});
+
+it('a rebroadcast without an mp3 or an unflagged cached episode with it shares its own id', () => {
+	const rebroadcast = {
+		...episode('2319855', '2026-11-07', 'Pinch'),
+		showSlug: 'pinch',
+		rebroadcast: true,
+	};
+	const original = { ...episode('2318769', '2026-11-05', 'Pinch'), showSlug: 'pinch' };
+	const link = (shared: Episode, cache: Episode[]) =>
+		readShare(new URL(shareLink(shared, cache)).pathname)?.link;
+
+	expect(link(rebroadcast, [rebroadcast, original])).toBe('m8://shows/pinch/2319855');
+	expect(link({ ...rebroadcast, mp3: 'x.mp3' }, [{ ...original, mp3: 'y.mp3' }])).toBe(
+		'm8://shows/pinch/2319855',
 	);
 });
 

@@ -1,6 +1,6 @@
 import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
-import { dead, type Episode } from './episodes';
+import { dead, type Episode, shareLink } from './episodes';
 import { errors } from './errors.svelte';
 
 /** The episode cache, kept in step with the poller's `episodes-updated` updates. */
@@ -18,6 +18,9 @@ class Episodes {
 	replace = (list: Episode[]) => {
 		this.all = list.toSorted((a, b) => `${b.date} ${b.time}`.localeCompare(`${a.date} ${a.time}`));
 	};
+
+	/** The episode's `shareLink`, which names a rebroadcast's original from the cache. */
+	shareLink = (episode: Episode, seconds?: number) => shareLink(episode, this.all, seconds);
 
 	init() {
 		invoke<Episode[]>('get_episodes')
