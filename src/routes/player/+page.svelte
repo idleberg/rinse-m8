@@ -21,6 +21,9 @@
 	let dragged = $state<number | null>(null);
 	let over = $state<number | null>(null);
 	let rows: HTMLTableRowElement[] = [];
+	/** Read out after a keyboard move, which leaves focus on the row. */
+	let announcement = $state('');
+	const uid = $props.id();
 
 	const defer = deferRows();
 
@@ -55,6 +58,7 @@
 		const target = index + step;
 
 		if (target >= 0 && target < player.playQueue.length) {
+			announcement = `${player.playQueue[index].showTitle} moved to ${target + 1} of ${player.playQueue.length}`;
 			player.move(index, target);
 			rows[target]?.focus();
 		}
@@ -94,6 +98,10 @@
 	{/if}
 </header>
 
+<p id="{uid}-move-hint" class="visually-hidden">Alt+Up Arrow or Alt+Down Arrow moves the episode.</p>
+
+<p class="visually-hidden" role="status">{announcement}</p>
+
 {#if player.playQueue.length}
 	<table>
 		<thead>
@@ -116,6 +124,7 @@
 					draggable="true"
 					tabindex="0"
 					aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"
+					aria-describedby="{uid}-move-hint"
 					ondragstart={(event) => {
 						// A press in the open flyout, which light dismiss leaves open, would drag its row
 						if (event.currentTarget.querySelector(':popover-open')) {

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { formatTime } from '#lib/listen';
 	import { player } from '#lib/player.svelte';
 </script>
 
@@ -7,6 +8,7 @@
 	type="range"
 	class="seek-bar"
 	aria-label="Seek"
+	aria-valuetext={player.duration ? `${formatTime(player.currentTime)} of ${formatTime(player.duration)}` : undefined}
 	min="0"
 	max={player.duration || 0}
 	step="any"

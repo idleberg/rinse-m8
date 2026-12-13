@@ -60,6 +60,9 @@
 	let rows: Record<string, HTMLTableRowElement> = {};
 	/** A keyboard move waiting for the queue to come back, so its row can get focus again. */
 	let moved: { id: string; index: number } | null = null;
+	/** Read out after a keyboard move, which leaves focus on the row. */
+	let announcement = $state('');
+	const uid = $props.id();
 
 	// Svelte moves a reordered row's element, which drops its focus
 	$effect(() => {
@@ -84,6 +87,7 @@
 		if (target !== undefined) {
 			moved = { id, index: target };
 			downloads.move(id, target);
+			announcement = `${waiting[position].episode.showTitle} moved to ${position + step + 1} of ${waiting.length}`;
 		}
 	}
 </script>
@@ -96,6 +100,10 @@
 		<button type="button" onclick={downloads.retryAll}>Retry All</button>
 	{/if}
 </header>
+
+<p id="{uid}-move-hint" class="visually-hidden">Alt+Up Arrow or Alt+Down Arrow moves the download.</p>
+
+<p class="visually-hidden" role="status">{announcement}</p>
 
 {#if current || waiting.length || failures.length}
 	<table>
@@ -138,6 +146,7 @@
 					draggable="true"
 					tabindex="0"
 					aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"
+					aria-describedby="{uid}-move-hint"
 					ondragstart={(event) => {
 						dragged = { id: episode.id, index };
 						event.dataTransfer?.setData('text/plain', episode.id);
