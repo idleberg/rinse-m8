@@ -12,11 +12,11 @@ Atproto OAuth was considered and not used. A desktop app counts as a public clie
 
 **Status:** ready-for-agent
 
-- [ ] Settings has an Accounts section after Playback, with the Last.fm row (moved from Playback) and the Bluesky row
+- [x] Settings has an Accounts section after Playback, with the Last.fm row (moved from Playback) and the Bluesky row
 - [ ] Filtering settings still finds both rows
-- [ ] Connecting with a valid handle and app password shows "connected as @handle"
-- [ ] Connecting with a wrong app password shows an error and stays disconnected
+- [x] Connecting with a valid handle and app password shows "connected as @handle"
+- [x] Connecting with a wrong app password shows an error and stays disconnected
 - [ ] After a restart, the row still shows the connected handle
-- [ ] Disconnect asks for confirmation, then forgets the stored account
-- [ ] The app password never reaches the webview: no command returns it
-- [ ] The app password is kept in the keychain and appears in no store file
+- [x] Disconnect asks for confirmation, then forgets the stored account
+- [x] The app password never reaches the webview: no command returns it
+- [x] The app password is kept in the keychain and appears in no store file

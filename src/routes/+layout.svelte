@@ -2,6 +2,7 @@
 	import { invoke } from '@tauri-apps/api/core';
 	import { listen } from '@tauri-apps/api/event';
 	import { getCurrentWindow } from '@tauri-apps/api/window';
+	import { bluesky } from '#lib/bluesky.svelte';
 	import ConfirmDialog from '#lib/components/ConfirmDialog.svelte';
 	import DownloadStatus from '#lib/components/DownloadStatus.svelte';
 	import Palette from '#lib/components/Palette.svelte';
@@ -46,6 +47,7 @@
 	theme.load();
 	settings.init();
 	lastfm.init();
+	bluesky.init();
 	updates.init();
 
 	episodes.init();

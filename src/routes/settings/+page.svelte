@@ -2,6 +2,7 @@
 	import { getVersion } from '@tauri-apps/api/app';
 	import { invoke } from '@tauri-apps/api/core';
 	import { openUrl, revealItemInDir } from '@tauri-apps/plugin-opener';
+	import { bluesky } from '#lib/bluesky.svelte';
 	import ThemeToggle from '#lib/components/ThemeToggle.svelte';
 	import type { ShowOrder } from '#lib/episodes';
 	import { errors } from '#lib/errors.svelte';
@@ -25,6 +26,9 @@
 	getVersion().then((v) => {
 		version = v;
 	});
+
+	let blueskyHandle = $state('');
+	let blueskyPassword = $state('');
 
 	let query = $state('');
 	let nothingMatches = $state(false);
@@ -270,6 +274,11 @@
 					empty the player
 				</label>
 			</dd>
+		</dl>
+	</section>
+	<section>
+		<h2>Accounts</h2>
+		<dl>
 			{#if lastfm.account}
 				<dt>Last.fm</dt>
 				<dd>
@@ -284,6 +293,40 @@
 					{/if}
 				</dd>
 			{/if}
+			<dt>Bluesky</dt>
+			<dd>
+				{#if bluesky.handle}
+					connected as @{bluesky.handle}
+					<button type="button" class="destructive" onclick={bluesky.disconnect}>Disconnect</button>
+				{:else}
+					<form
+						onsubmit={async (e) => {
+							e.preventDefault();
+							await bluesky.connect(blueskyHandle, blueskyPassword);
+
+							if (bluesky.handle) {
+								blueskyHandle = '';
+								blueskyPassword = '';
+							}
+						}}
+					>
+						<input type="text" spellcheck="false" autocomplete="off" placeholder="handle" aria-label="Bluesky handle" required bind:value={blueskyHandle} />
+						<input type="password" autocomplete="off" placeholder="app password" aria-label="Bluesky app password" required bind:value={blueskyPassword} />
+						<button type="submit" disabled={bluesky.connecting}>Connect</button>
+					</form>
+					<span class="muted">
+						use an
+						<!-- Opens in the browser, since the webview would navigate away from the app -->
+						<a
+							href="https://bsky.app/settings/app-passwords"
+							onclick={(e) => {
+								e.preventDefault();
+								openUrl(e.currentTarget.href);
+							}}>app password</a
+						>, not your main password
+					</span>
+				{/if}
+			</dd>
 		</dl>
 	</section>
 </div>
@@ -384,6 +427,11 @@
 		align-items: baseline;
 		gap: 1ch;
 		margin: 0;
+	}
+
+	/* Lays its fields out like the row's other controls */
+	dd form {
+		display: contents;
 	}
 
 	/* Selectable, so the path can be copied */

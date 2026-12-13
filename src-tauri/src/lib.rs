@@ -1,3 +1,4 @@
+mod bluesky;
 mod keychain;
 mod lastfm;
 mod rinse;
@@ -603,6 +604,27 @@ fn disconnect_lastfm(app: tauri::AppHandle) -> Result<(), String> {
     drop_old_lastfm_session(&app)
 }
 
+/// The connected Bluesky account's handle, if any. The app password stays in the keychain.
+#[tauri::command]
+fn get_bluesky() -> Result<Option<String>, String> {
+    Ok(keychain::load::<bluesky::Account>(BLUESKY_ACCOUNT)?.map(|a| a.handle))
+}
+
+/// Checks the details with Bluesky and, if they're right, stores them and returns the account's handle.
+#[tauri::command]
+async fn connect_bluesky(handle: String, password: String) -> Result<String, String> {
+    let account = bluesky::connect(&handle, &password).await?;
+
+    keychain::save(BLUESKY_ACCOUNT, &account)?;
+
+    Ok(account.handle)
+}
+
+#[tauri::command]
+fn disconnect_bluesky() -> Result<(), String> {
+    keychain::delete(BLUESKY_ACCOUNT)
+}
+
 /// Shows `episode` as "Scrobbling now" while connected.
 #[tauri::command]
 async fn now_playing(app: tauri::AppHandle, episode: rinse::Episode) -> Result<(), String> {
@@ -748,6 +770,9 @@ fn lastfm_outcome(
 
 /// The Last.fm session's keychain entry.
 const LASTFM_ACCOUNT: &str = "lastfm";
+
+/// The Bluesky account's keychain entry, with its app password.
+const BLUESKY_ACCOUNT: &str = "bluesky";
 
 /// The connected Last.fm session, kept in the keychain so its key never reaches the webview.
 fn load_lastfm_session() -> Result<Option<lastfm::Session>, String> {
@@ -1529,6 +1554,9 @@ pub fn run() {
             connect_lastfm,
             cancel_lastfm_connect,
             disconnect_lastfm,
+            get_bluesky,
+            connect_bluesky,
+            disconnect_bluesky,
             now_playing,
             scrobble,
             love,
