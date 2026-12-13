@@ -19,6 +19,16 @@ mock.module('@tauri-apps/api/core', () => ({
 	},
 }));
 
+let sendDisconnected = () => {};
+
+mock.module('@tauri-apps/api/event', () => ({
+	listen: async (event: string, handler: () => void) => {
+		if (event === 'bluesky-disconnected') {
+			sendDisconnected = handler;
+		}
+	},
+}));
+
 const { bluesky } = await import('./bluesky.svelte');
 const { confirmation } = await import('./confirm.svelte');
 const { errors } = await import('./errors.svelte');
@@ -48,5 +58,11 @@ it('disconnects once confirmed', async () => {
 	expect(confirmation.question?.message).toBe('Disconnect @dj.bsky.social from Bluesky?');
 	confirmation.answer('primary');
 	await disconnected;
+	expect(bluesky.handle).toBeNull();
+});
+
+it('disconnects when Bluesky rejects the login', async () => {
+	await bluesky.connect('@dj.bsky.social', 'right');
+	sendDisconnected();
 	expect(bluesky.handle).toBeNull();
 });

@@ -11,7 +11,7 @@ The Bluesky post must not affect Last.fm. Last.fm loves, and the once-per-launch
 **Status:** ready-for-agent
 
 - [ ] Loving an episode while connected posts its title with a link card to the episode's rinse.fm page
-- [ ] Unloving posts nothing
-- [ ] Loving while disconnected sends nothing to Bluesky, and Last.fm behaves as before
+- [x] Unloving posts nothing
+- [x] Loving while disconnected sends nothing to Bluesky, and Last.fm behaves as before
 - [ ] After revoking the app password, the next love flips the Settings row to disconnected
-- [ ] A Rust unit test covers the post record: text, `$type`, and the link card's URL for an episode with a slug and one without
+- [x] A Rust unit test covers the post record: text, `$type`, and the link card's URL for an episode with a slug and one without

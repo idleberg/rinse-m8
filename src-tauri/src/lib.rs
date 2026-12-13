@@ -653,14 +653,24 @@ async fn scrobble(
     lastfm_outcome(&app, "scrobble", result)
 }
 
-/// Loves `episode` on Last.fm while connected. Unloving has no Last.fm call, so it's never sent.
+/// Loves `episode` on Last.fm and posts it to Bluesky, each while connected. Unloving has no Last.fm call, so it's
+/// never sent, and posts nothing.
 #[tauri::command]
 async fn love(app: tauri::AppHandle, episode: rinse::Episode) -> Result<(), String> {
+    let (lastfm, bluesky) = tokio::join!(
+        love_on_lastfm(&app, &episode),
+        post_to_bluesky(&app, &episode)
+    );
+
+    lastfm.and(bluesky)
+}
+
+async fn love_on_lastfm(app: &tauri::AppHandle, episode: &rinse::Episode) -> Result<(), String> {
     let Some(session) = load_lastfm_session()? else {
         return Ok(());
     };
 
-    let result = lastfm::love(&session, &lastfm::track(&episode)).await;
+    let result = lastfm::love(&session, &lastfm::track(episode)).await;
 
     // The frontend shows the error in the banner, once per launch, since every later love fails the same way
     if result == Err(lastfm::Failure::ProRequired) && !LOVE_NEEDS_PRO.swap(true, Ordering::Relaxed)
@@ -668,7 +678,30 @@ async fn love(app: tauri::AppHandle, episode: rinse::Episode) -> Result<(), Stri
         return Err("Loving on Last.fm needs Last.fm Pro on the account that owns this build’s API key. The episode is still loved in the app.".into());
     }
 
-    lastfm_outcome(&app, "love", result)
+    lastfm_outcome(app, "love", result)
+}
+
+/// Posts `episode` while connected. Like Last.fm, a rejected login drops the account and tells the Settings row, and
+/// other failures are only logged and not retried.
+async fn post_to_bluesky(app: &tauri::AppHandle, episode: &rinse::Episode) -> Result<(), String> {
+    let Some(account) = keychain::load::<bluesky::Account>(BLUESKY_ACCOUNT)? else {
+        return Ok(());
+    };
+
+    match bluesky::love(&account, episode).await {
+        Ok(()) => Ok(()),
+        Err(bluesky::Failure::InvalidLogin(_)) => {
+            disconnect_bluesky()?;
+
+            app.emit("bluesky-disconnected", ())
+                .map_err(|e| e.to_string())
+        }
+        Err(bluesky::Failure::Other(e)) => {
+            eprintln!("Bluesky post failed: {e}");
+
+            Ok(())
+        }
+    }
 }
 
 /// The shows recommended for fans of `artist`, usually a show title, best first. None while disconnected or when the lookup fails.

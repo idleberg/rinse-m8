@@ -1,4 +1,5 @@
 import { invoke } from '@tauri-apps/api/core';
+import { listen } from '@tauri-apps/api/event';
 import { confirm } from './confirm.svelte';
 import { errors } from './errors.svelte';
 
@@ -52,6 +53,11 @@ class Bluesky {
 				this.handle = handle;
 			})
 			.catch(errors.report);
+
+		// Sent when Bluesky rejects the login, for example after the user revoked the app password
+		listen('bluesky-disconnected', () => {
+			this.handle = null;
+		}).catch(errors.report);
 	}
 }
 
