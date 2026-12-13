@@ -394,7 +394,7 @@ class Player {
 			await this.#save('loved', $state.snapshot(this.lovedIds));
 
 			if (loving) {
-				invoke('love', { episode }).catch(errors.report);
+				invoke('love', { episode, shareLink: episodes.shareLink(episode) }).catch(errors.report);
 			}
 		} catch (e) {
 			errors.report(e);

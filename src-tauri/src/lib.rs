@@ -653,13 +653,18 @@ async fn scrobble(
     lastfm_outcome(&app, "scrobble", result)
 }
 
-/// Loves `episode` on Last.fm and posts it to Bluesky, each while connected. Unloving has no Last.fm call, so it's
-/// never sent, and posts nothing.
+/// Loves `episode` on Last.fm and posts it to Bluesky with a card to `share_link`, each while connected. The frontend
+/// builds the link, since its cache resolves a rebroadcast's original. Unloving has no Last.fm call, so it's never
+/// sent, and posts nothing.
 #[tauri::command]
-async fn love(app: tauri::AppHandle, episode: rinse::Episode) -> Result<(), String> {
+async fn love(
+    app: tauri::AppHandle,
+    episode: rinse::Episode,
+    share_link: String,
+) -> Result<(), String> {
     let (lastfm, bluesky) = tokio::join!(
         love_on_lastfm(&app, &episode),
-        post_to_bluesky(&app, &episode)
+        post_to_bluesky(&app, &episode, &share_link)
     );
 
     lastfm.and(bluesky)
@@ -683,12 +688,16 @@ async fn love_on_lastfm(app: &tauri::AppHandle, episode: &rinse::Episode) -> Res
 
 /// Posts `episode` while connected. Like Last.fm, a rejected login drops the account and tells the Settings row, and
 /// other failures are only logged and not retried.
-async fn post_to_bluesky(app: &tauri::AppHandle, episode: &rinse::Episode) -> Result<(), String> {
+async fn post_to_bluesky(
+    app: &tauri::AppHandle,
+    episode: &rinse::Episode,
+    share_link: &str,
+) -> Result<(), String> {
     let Some(account) = keychain::load::<bluesky::Account>(BLUESKY_ACCOUNT)? else {
         return Ok(());
     };
 
-    match bluesky::love(&account, episode).await {
+    match bluesky::love(&account, episode, share_link).await {
         Ok(()) => Ok(()),
         Err(bluesky::Failure::InvalidLogin(_)) => {
             disconnect_bluesky()?;

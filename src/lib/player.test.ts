@@ -313,7 +313,7 @@ it('loves and unloves an episode that isn’t loaded, which the player then refl
 	await player.toggleLove(a);
 	expect(player.lovedIds).toEqual(['a']);
 	expect(stored.get('loved')).toEqual(['a']);
-	expect(calls).toContainEqual(['love', { episode: a }]);
+	expect(calls).toContainEqual(['love', { episode: a, shareLink: episodes.shareLink(a) }]);
 	expect(player.loved).toBe(false);
 
 	await player.play(a);
@@ -741,7 +741,7 @@ describe('palette commands', () => {
 		await run('Player: Love Current Track');
 
 		expect(player.lovedIds).toEqual(['b']);
-		expect(calls).toContainEqual(['love', { episode: b }]);
+		expect(calls).toContainEqual(['love', { episode: b, shareLink: episodes.shareLink(b) }]);
 		expect(texts()).not.toContain('Player: Love Current Track');
 	});
 

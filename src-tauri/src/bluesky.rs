@@ -82,30 +82,40 @@ pub async fn connect(handle: &str, password: &str) -> Result<Account, String> {
     })
 }
 
-/// The `app.bsky.feed.post` record for loving `episode`: its track title, as on Last.fm, with a link card to its
-/// rinse.fm page. A card rather than a link in the text, so there are no facet byte offsets to compute.
-pub fn post(episode: &Episode, created_at: &str) -> Value {
+/// The `app.bsky.feed.post` record for loving `episode`: a heart, its track title as on Last.fm, and its station as a
+/// tag, with a link card to `share_link`. A card rather than a link in the text, so the only facet is the tag's.
+pub fn post(episode: &Episode, share_link: &str, created_at: &str) -> Value {
     let title = crate::lastfm::track(episode).track;
-
-    // The same rule as the frontend's `webPage`
-    let uri = match &episode.slug {
-        Some(slug) => format!("https://www.rinse.fm/episodes/{slug}"),
-        None => format!("https://www.rinse.fm/shows/{}", episode.show_slug),
-    };
-
-    json!({
+    let tag: String = episode.station.split_whitespace().collect();
+    let mut text = format!("♥ {title}");
+    let mut record = json!({
         "$type": "app.bsky.feed.post",
-        "text": title,
         "createdAt": created_at,
         "embed": {
             "$type": "app.bsky.embed.external",
-            "external": { "uri": uri, "title": title, "description": "" },
+            "external": { "uri": share_link, "title": title, "description": "" },
         },
-    })
+    });
+
+    // Bluesky only links a hashtag through a facet, whose range counts UTF-8 bytes. The tag is last, so it runs to the end
+    if !tag.is_empty() {
+        let start = text.len() + 1;
+
+        text = format!("{text} #{tag}");
+        record["facets"] = json!([{
+            "index": { "byteStart": start, "byteEnd": text.len() },
+            "features": [{ "$type": "app.bsky.richtext.facet#tag", "tag": tag }],
+        }]);
+    }
+
+    record["text"] = text.into();
+
+    record
 }
 
-/// Posts `episode` to the account. Signs in on every love, since the app password is all that's kept.
-pub async fn love(account: &Account, episode: &Episode) -> Result<(), Failure> {
+/// Posts `episode` to the account, with a card to `share_link`. Signs in on every love, since the app password is all
+/// that's kept.
+pub async fn love(account: &Account, episode: &Episode, share_link: &str) -> Result<(), Failure> {
     let session = create_session(&account.handle, &account.password).await?;
     let created_at = chrono::Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Millis, true);
 
@@ -114,7 +124,7 @@ pub async fn love(account: &Account, episode: &Episode) -> Result<(), Failure> {
         .json(&json!({
             "repo": session.did,
             "collection": "app.bsky.feed.post",
-            "record": post(episode, &created_at),
+            "record": post(episode, share_link, &created_at),
         }))
         .send()
         .await
@@ -149,10 +159,10 @@ mod tests {
         );
     }
 
-    fn episode(slug: Option<&str>) -> Episode {
+    fn episode() -> Episode {
         Episode {
             id: "2319563".into(),
-            slug: slug.map(Into::into),
+            slug: Some("hodge-30-10-2026-2200".into()),
             title: "Ignored".into(),
             show_id: "1".into(),
             show_slug: "hodge".into(),
@@ -172,30 +182,42 @@ mod tests {
         }
     }
 
+    const SHARE_LINK: &str = "https://rinse-m8.idleberg.com/733d686f646765";
+
     #[test]
-    fn a_post_has_the_track_title_and_a_card_to_the_episode() {
-        let record = post(
-            &episode(Some("hodge-30-10-2026-2200")),
-            "2026-12-13T10:00:00.000Z",
-        );
+    fn a_post_has_a_heart_the_track_title_and_a_station_tag_with_a_card_to_the_share_link() {
+        let record = post(&episode(), SHARE_LINK, "2026-12-13T10:00:00.000Z");
+        let text = record["text"].as_str().unwrap();
+        let facet = &record["facets"][0];
+        let start = facet["index"]["byteStart"].as_u64().unwrap() as usize;
+        let end = facet["index"]["byteEnd"].as_u64().unwrap() as usize;
 
         assert_eq!(record["$type"], "app.bsky.feed.post");
-        assert_eq!(record["text"], "Hodge w/ Batu - 30 October 2026");
+        assert_eq!(text, "♥ Hodge w/ Batu - 30 October 2026 #RinseFM");
         assert_eq!(record["createdAt"], "2026-12-13T10:00:00.000Z");
+        assert_eq!(&text.as_bytes()[start..end], b"#RinseFM");
+        assert_eq!(facet["features"][0]["$type"], "app.bsky.richtext.facet#tag");
+        assert_eq!(facet["features"][0]["tag"], "RinseFM");
         assert_eq!(record["embed"]["$type"], "app.bsky.embed.external");
+        assert_eq!(record["embed"]["external"]["uri"], SHARE_LINK);
         assert_eq!(
-            record["embed"]["external"]["uri"],
-            "https://www.rinse.fm/episodes/hodge-30-10-2026-2200"
+            record["embed"]["external"]["title"],
+            "Hodge w/ Batu - 30 October 2026"
         );
     }
 
     #[test]
-    fn an_episode_without_a_slug_links_to_its_show() {
-        let record = post(&episode(None), "2026-12-13T10:00:00.000Z");
-
-        assert_eq!(
-            record["embed"]["external"]["uri"],
-            "https://www.rinse.fm/shows/hodge"
+    fn an_episode_without_a_station_has_no_tag() {
+        let record = post(
+            &Episode {
+                station: String::new(),
+                ..episode()
+            },
+            SHARE_LINK,
+            "2026-12-13T10:00:00.000Z",
         );
+
+        assert_eq!(record["text"], "♥ Hodge w/ Batu - 30 October 2026");
+        assert!(record.get("facets").is_none());
     }
 }
