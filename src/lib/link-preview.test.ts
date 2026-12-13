@@ -60,7 +60,7 @@ it('keeps the static tags for a legacy, undecodable or nameless link', async () 
 
 	for (const { title, url, description } of await Promise.all(paths.map(tags))) {
 		expect(title).toBe('Rinse M8');
-		expect(url).toBe('https://idleberg.github.io/rinse-m8/');
+		expect(url).toBe('https://rinse-m8.idleberg.com/');
 		expect(description).toBe(
 			'A desktop app for listening back to Rinse FM, Kool FM and the rest of the family.',
 		);
