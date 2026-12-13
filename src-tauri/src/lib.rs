@@ -1,3 +1,4 @@
+mod keychain;
 mod lastfm;
 mod rinse;
 
@@ -541,13 +542,13 @@ struct Lastfm {
 }
 
 #[tauri::command]
-fn get_lastfm(app: tauri::AppHandle) -> Result<Option<Lastfm>, String> {
+fn get_lastfm() -> Result<Option<Lastfm>, String> {
     if lastfm::credentials().is_none() {
         return Ok(None);
     }
 
     Ok(Some(Lastfm {
-        user: load_lastfm_session(&app)?.map(|s| s.name),
+        user: load_lastfm_session()?.map(|s| s.name),
     }))
 }
 
@@ -572,13 +573,13 @@ async fn connect_lastfm(app: tauri::AppHandle) -> Result<Option<String>, String>
     let Some(session) = connected else {
         return Ok(None);
     };
-    let store = app.store("lastfm.json").map_err(|e| e.to_string())?;
 
-    store.set(
-        "session",
-        serde_json::to_value(&session).map_err(|e| e.to_string())?,
-    );
-    store.save().map_err(|e| e.to_string())?;
+    keychain::save(LASTFM_ACCOUNT, &session)?;
+
+    // Only logged, since the user is connected by now
+    if let Err(e) = drop_old_lastfm_session(&app) {
+        eprintln!("removing the old Last.fm session from its store file failed: {e}");
+    }
 
     Ok(Some(session.name))
 }
@@ -597,16 +598,15 @@ fn cancel_lastfm_connect() {
 
 #[tauri::command]
 fn disconnect_lastfm(app: tauri::AppHandle) -> Result<(), String> {
-    let store = app.store("lastfm.json").map_err(|e| e.to_string())?;
+    keychain::delete(LASTFM_ACCOUNT)?;
 
-    store.delete("session");
-    store.save().map_err(|e| e.to_string())
+    drop_old_lastfm_session(&app)
 }
 
 /// Shows `episode` as "Scrobbling now" while connected.
 #[tauri::command]
 async fn now_playing(app: tauri::AppHandle, episode: rinse::Episode) -> Result<(), String> {
-    let Some(session) = load_lastfm_session(&app)? else {
+    let Some(session) = load_lastfm_session()? else {
         return Ok(());
     };
 
@@ -622,7 +622,7 @@ async fn scrobble(
     episode: rinse::Episode,
     started: u64,
 ) -> Result<(), String> {
-    let Some(session) = load_lastfm_session(&app)? else {
+    let Some(session) = load_lastfm_session()? else {
         return Ok(());
     };
 
@@ -634,7 +634,7 @@ async fn scrobble(
 /// Loves `episode` on Last.fm while connected. Unloving has no Last.fm call, so it's never sent.
 #[tauri::command]
 async fn love(app: tauri::AppHandle, episode: rinse::Episode) -> Result<(), String> {
-    let Some(session) = load_lastfm_session(&app)? else {
+    let Some(session) = load_lastfm_session()? else {
         return Ok(());
     };
 
@@ -678,7 +678,7 @@ async fn similar_artists(
         artists: Vec<lastfm::Similar>,
     }
 
-    if load_lastfm_session(app)?.is_none() {
+    if load_lastfm_session()?.is_none() {
         return Ok(None);
     }
 
@@ -746,14 +746,40 @@ fn lastfm_outcome(
     }
 }
 
-/// The stored Last.fm session, kept apart from the settings so its key never reaches the webview.
-fn load_lastfm_session(app: &tauri::AppHandle) -> Result<Option<lastfm::Session>, String> {
-    app.store("lastfm.json")
+/// The Last.fm session's keychain entry.
+const LASTFM_ACCOUNT: &str = "lastfm";
+
+/// The connected Last.fm session, kept in the keychain so its key never reaches the webview.
+fn load_lastfm_session() -> Result<Option<lastfm::Session>, String> {
+    keychain::load(LASTFM_ACCOUNT)
+}
+
+/// Moves the Last.fm session that older versions kept in a store file into the keychain. If the keychain write fails,
+/// the session stays in the file and the move is tried again on the next launch, so the user isn't disconnected.
+fn move_lastfm_session(app: &tauri::AppHandle) -> Result<(), String> {
+    let Some(old) = app
+        .store("lastfm.json")
         .map_err(|e| e.to_string())?
         .get("session")
-        .map(serde_json::from_value)
-        .transpose()
-        .map_err(|e| e.to_string())
+    else {
+        return Ok(());
+    };
+    let session: lastfm::Session = serde_json::from_value(old).map_err(|e| e.to_string())?;
+
+    keychain::save(LASTFM_ACCOUNT, &session)?;
+
+    drop_old_lastfm_session(app)
+}
+
+/// Removes an older version's session from the store file, so a later move can't bring it back over a newer one.
+fn drop_old_lastfm_session(app: &tauri::AppHandle) -> Result<(), String> {
+    let store = app.store("lastfm.json").map_err(|e| e.to_string())?;
+
+    if store.delete("session") {
+        store.save().map_err(|e| e.to_string())?;
+    }
+
+    Ok(())
 }
 
 fn migrate_store_files(app: &tauri::AppHandle) {
@@ -1378,6 +1404,11 @@ pub fn run() {
         .setup(|app| {
             // Before any store loads, so installs from before the identifier change keep their data
             migrate_store_files(app.handle());
+
+            // After the store files are migrated, since an older identifier's lastfm.json may hold the session
+            if let Err(e) = move_lastfm_session(app.handle()) {
+                eprintln!("moving the Last.fm session into the keychain failed: {e}");
+            }
 
             let queue = load_downloads(app.handle());
 
