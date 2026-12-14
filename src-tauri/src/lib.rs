@@ -697,7 +697,26 @@ async fn post_to_bluesky(
         return Ok(());
     };
 
-    match bluesky::love(&account, episode, share_link).await {
+    // The card's picture is the episode's artwork, from the image cache. Without it the card is just text.
+    let thumb = match (
+        image_cache(app),
+        episode.image.as_ref().or(episode.show_image.as_ref()),
+    ) {
+        (Ok(cache), Some(url)) => match url
+            .parse::<reqwest::Url>()
+            .ok()
+            .and_then(|u| u.path_segments()?.next_back().map(str::to_owned))
+        {
+            Some(name) => rinse::cached_image(&name, &cache)
+                .await
+                .inspect_err(|e| eprintln!("Bluesky card image failed: {e}"))
+                .ok(),
+            None => None,
+        },
+        _ => None,
+    };
+
+    match bluesky::love(&account, episode, share_link, thumb).await {
         Ok(()) => Ok(()),
         Err(bluesky::Failure::InvalidLogin(_)) => {
             disconnect_bluesky()?;

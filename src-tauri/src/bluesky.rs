@@ -113,18 +113,59 @@ pub fn post(episode: &Episode, share_link: &str, created_at: &str) -> Value {
     record
 }
 
-/// Posts `episode` to the account, with a card to `share_link`. Signs in on every love, since the app password is all
-/// that's kept.
-pub async fn love(account: &Account, episode: &Episode, share_link: &str) -> Result<(), Failure> {
+/// The most a blob may weigh for a card's thumbnail, which Bluesky caps at 1 MB.
+const THUMB_MAX_BYTES: usize = 1_000_000;
+
+/// Uploads `image` as a card thumbnail and returns its blob reference, or `None` when it's too big, isn't an image
+/// or fails to upload: a card without a picture beats no post.
+async fn upload_thumb(session: &Session, image: Vec<u8>) -> Option<Value> {
+    let mime = image::guess_format(&image).ok()?.to_mime_type();
+
+    if image.len() > THUMB_MAX_BYTES {
+        return None;
+    }
+
+    let reply: Value = HTTP
+        .post("https://bsky.social/xrpc/com.atproto.repo.uploadBlob")
+        .bearer_auth(&session.access_jwt)
+        .header("Content-Type", mime)
+        .body(image)
+        .send()
+        .await
+        .and_then(|r| r.error_for_status())
+        .inspect_err(|e| eprintln!("Bluesky thumbnail upload failed: {e}"))
+        .ok()?
+        .json()
+        .await
+        .ok()?;
+
+    reply.get("blob").cloned()
+}
+
+/// Posts `episode` to the account, with a card to `share_link` and, when given, `thumb`'s image on it. Signs in on every
+/// love, since the app password is all that's kept.
+pub async fn love(
+    account: &Account,
+    episode: &Episode,
+    share_link: &str,
+    thumb: Option<Vec<u8>>,
+) -> Result<(), Failure> {
     let session = create_session(&account.handle, &account.password).await?;
     let created_at = chrono::Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Millis, true);
+    let mut record = post(episode, share_link, &created_at);
+
+    if let Some(image) = thumb {
+        if let Some(blob) = upload_thumb(&session, image).await {
+            record["embed"]["external"]["thumb"] = blob;
+        }
+    }
 
     HTTP.post("https://bsky.social/xrpc/com.atproto.repo.createRecord")
         .bearer_auth(&session.access_jwt)
         .json(&json!({
             "repo": session.did,
             "collection": "app.bsky.feed.post",
-            "record": post(episode, share_link, &created_at),
+            "record": record,
         }))
         .send()
         .await
