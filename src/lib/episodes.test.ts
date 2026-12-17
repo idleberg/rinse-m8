@@ -88,16 +88,17 @@ it("a share link is an https link to the share page, whose base64url path decode
 		link: 'm8://shows/chlo%C3%A9%2F%25/a%20b%2Fc%25',
 		name: 'Tom & Jerry + <b> Chloé',
 		tune: false,
+		listen: { href: 'https://www.rinse.fm/shows/chlo%C3%A9%2F%25', label: 'Rinse FM' },
 	});
 });
 
-it('a share link path is the unpadded base64url of its show slug, episode id and show name as search params', () => {
+it('a share link path is the unpadded base64url of its show slug, episode id, show name and station as search params', () => {
 	const url = new URL(
 		shareLink({ ...episode('123', '2026-10-01', 'Hessle Audio'), showSlug: 'hessle-audio' }, []),
 	);
 
-	// s=hessle-audio&e=123&n=Hessle+Audio
-	expect(url.pathname).toBe('/cz1oZXNzbGUtYXVkaW8mZT0xMjMmbj1IZXNzbGUrQXVkaW8');
+	// s=hessle-audio&e=123&n=Hessle+Audio&r=Rinse+FM
+	expect(url.pathname).toBe('/cz1oZXNzbGUtYXVkaW8mZT0xMjMmbj1IZXNzbGUrQXVkaW8mcj1SaW5zZStGTQ');
 });
 
 it('a share link with seconds carries them as whole seconds in t', () => {
@@ -152,6 +153,36 @@ it('a rebroadcast without an mp3 or an unflagged cached episode with it shares i
 	expect(link({ ...rebroadcast, mp3: 'x.mp3' }, [{ ...original, mp3: 'y.mp3' }])).toBe(
 		'm8://shows/pinch/2319855',
 	);
+});
+
+it("a share link listens on the episode's page under its station's name, and leaves out what the episode lacks", () => {
+	const pariah = {
+		...episode('1', '2026-10-01', 'Pariah'),
+		showSlug: 'pariah',
+		slug: 'pariah-presents-voam-03-07-2025-2200',
+		station: 'Kool FM',
+	};
+	const listen = (shared: Episode) => readShare(new URL(shareLink(shared, [])).pathname)?.listen;
+
+	expect(listen(pariah)).toEqual({
+		href: 'https://www.rinse.fm/episodes/pariah-presents-voam-03-07-2025-2200',
+		label: 'Kool FM',
+	});
+	expect(listen({ ...pariah, slug: null, station: 'drumsheds-room-y' })).toEqual({
+		href: 'https://www.rinse.fm/shows/pariah',
+		label: 'rinse.fm',
+	});
+});
+
+it('a flagged rebroadcast listens on its original’s page', () => {
+	const mp3 = 'https://replay.rinse.fm/swu/Pinch051126.mp3';
+	const pinch = { ...episode('2319855', '2026-11-07', 'Pinch'), showSlug: 'pinch', mp3 };
+	const rebroadcast = { ...pinch, slug: 'pinch-07-11-2026-0100', rebroadcast: true };
+	const original = { ...pinch, id: '2318769', date: '2026-11-05', slug: 'pinch-05-11-2026-1900' };
+
+	expect(
+		readShare(new URL(shareLink(rebroadcast, [rebroadcast, original])).pathname)?.listen?.href,
+	).toBe('https://www.rinse.fm/episodes/pinch-05-11-2026-1900');
 });
 
 it('the default order is newest first', () => {

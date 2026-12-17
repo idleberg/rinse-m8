@@ -195,11 +195,20 @@ export function webPage(episode: Episode): string {
 
 /** The link to the share page that forwards to `m8://shows/<showSlug>/<episodeId>`, which plays or queues the episode in Rinse M8, as the Play behaviour
  * setting says. The path is the unpadded base64url of search params, so linkifiers in chat and mail apps keep it whole: `s` the show slug, `e` the episode id, `n`
- * the show's name, and `t` the whole seconds to start at, when given. It names the episode by id, since older cached episodes have no slug. A flagged
- * rebroadcast names its `original` in `cache` instead, which the show endpoint lists. */
+ * the show's name, `p` the episode's slug for its `webPage`, when it has one, `r` its station, when it's one of `stations`, and `t` the whole seconds to start
+ * at, when given. It names the episode by id, since older cached episodes have no slug. A flagged rebroadcast names its `original` in `cache` instead, which
+ * the show endpoint lists. */
 export function shareLink(episode: Episode, cache: Episode[], seconds?: number): string {
 	const shared = episode.rebroadcast ? (original(episode, cache) ?? episode) : episode;
 	const params = new URLSearchParams({ s: shared.showSlug, e: shared.id, n: shared.showTitle });
+
+	if (shared.slug) {
+		params.set('p', shared.slug);
+	}
+
+	if (stations.includes(shared.station)) {
+		params.set('r', shared.station);
+	}
 
 	if (seconds !== undefined) {
 		params.set('t', String(Math.floor(seconds)));

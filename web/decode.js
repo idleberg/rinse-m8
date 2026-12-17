@@ -38,11 +38,13 @@ function decode(hash) {
 
 /**
  * What a share link's hex stands for, from its hash or path. Hex decoding to `shows/…` is a legacy path, forwarded as
- * it is. Anything else is search params: `s` and `e` name the show slug and episode id, `n` the show's name, and a
- * whole-seconds `t` is kept.
+ * it is. Anything else is search params: `s` and `e` name the show slug and episode id, `n` the show's name, `p` the
+ * episode's slug on rinse.fm, `r` its station, and a whole-seconds `t` is kept.
  * @param {string} hash `location.hash` with its `#`, or `location.pathname` with its `/`
- * @returns {{ link: string, name: string | null, tune: boolean } | null} the `m8://` link, the show's name for the tab
- * title, and whether the link carries a time; null for a hash that doesn't decode, or search params without `s` or `e`
+ * @returns {{ link: string, name: string | null, tune: boolean, listen: { href: string, label: string } | null } | null}
+ * the `m8://` link, the show's name for the tab title, whether the link carries a time, and where to listen on rinse.fm
+ * under what name, which a legacy path doesn't say; null for a hash that doesn't decode, or search params without `s`
+ * or `e`
  */
 export function readShare(hash) {
 	const text = decode(hash);
@@ -52,7 +54,7 @@ export function readShare(hash) {
 	}
 
 	if (text.startsWith('shows/')) {
-		return { link: `m8://${text}`, name: null, tune: false };
+		return { link: `m8://${text}`, name: null, tune: false, listen: null };
 	}
 
 	const params = new URLSearchParams(text);
@@ -67,5 +69,15 @@ export function readShare(hash) {
 	const tune = seconds !== null && WHOLE_SECONDS.test(seconds);
 	const link = `m8://shows/${encodeURIComponent(slug)}/${encodeURIComponent(id)}${tune ? `?t=${seconds}` : ''}`;
 
-	return { link, name: params.get('n') || null, tune };
+	const page = params.get('p');
+
+	// The pages webPage in episodes.ts opens, URL-encoded since the link comes from anyone
+	const listen = {
+		href: page
+			? `https://www.rinse.fm/episodes/${encodeURIComponent(page)}`
+			: `https://www.rinse.fm/shows/${encodeURIComponent(slug)}`,
+		label: params.get('r') || 'rinse.fm',
+	};
+
+	return { link, name: params.get('n') || null, tune, listen };
 }

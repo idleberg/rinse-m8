@@ -96,14 +96,13 @@
 		</style>
 	</head>
 	<body>
-		<!-- Shown for a valid hash, with the link put in the empty paragraph -->
+		<!-- Shown for a valid hash, with the link put in the empty paragraph, and #listen when the link says where to listen -->
 		<div id="shared" hidden>
 			<p>Your mate's put you onto a show.</p>
 			<p></p>
 			<p class="note">
-				Link not doing anything? Sounds like you haven't got
-				<a href="https://github.com/idleberg/rinse-m8">Rinse M8</a> yet. Get it installed, then come
-				back and hit the link again.
+				Link not working? Get <a href="https://github.com/idleberg/rinse-m8">Rinse M8</a>!
+				<span id="listen" hidden>Alternatively, you can listen on <a href="https://www.rinse.fm/">rinse.fm</a>.</span>
 			</p>
 		</div>
 
@@ -119,7 +118,7 @@
 			const share = readShare(location.hash || location.pathname);
 
 			if (share) {
-				const { link, name, tune } = share;
+				const { link, name, tune, listen } = share;
 				const shared = document.querySelector('#shared');
 				const anchor = shared.children[1].appendChild(document.createElement('a'));
 
@@ -130,6 +129,15 @@
 				if (tune) {
 					shared.children[0].textContent =
 						"Your mate's found a tune in this show you need to hear.";
+				}
+
+				if (listen) {
+					const elsewhere = document.querySelector('#listen');
+					const station = elsewhere.querySelector('a');
+
+					station.href = listen.href;
+					station.textContent = listen.label;
+					elsewhere.hidden = false;
 				}
 
 				anchor.href = link;

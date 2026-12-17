@@ -25,9 +25,9 @@ Links shared before this change have neither `p` nor `r`, so they link to the sh
 
 **Status:** ready-for-agent
 
-- [ ] Sharing an episode with a slug copies a link carrying `p`, and a rebroadcast's link carries the original's slug
-- [ ] Sharing an episode on one of `stations` copies a link carrying `r`, and any other station gives no `r`
-- [ ] The fine print reads "Link not working? Get [Rinse M8]! Alternatively, you can listen on [<station>]." with both links working
-- [ ] Without `p` the second link goes to the show's page, and without `r` its text is "rinse.fm"
-- [ ] A legacy `shows/…` link shows only the first sentence
-- [ ] Tests: `readShare` returns the episode page and the station; the show page and "rinse.fm" fallbacks; nothing extra for a legacy link; `shareLink` sets `p` and `r` only when they apply
+- [x] Sharing an episode with a slug copies a link carrying `p`, and a rebroadcast's link carries the original's slug
+- [x] Sharing an episode on one of `stations` copies a link carrying `r`, and any other station gives no `r`
+- [x] The fine print reads "Link not working? Get [Rinse M8]! Alternatively, you can listen on [<station>]." with both links working
+- [x] Without `p` the second link goes to the show's page, and without `r` its text is "rinse.fm"
+- [x] A legacy `shows/…` link shows only the first sentence
+- [x] Tests: `readShare` returns the episode page and the station; the show page and "rinse.fm" fallbacks; nothing extra for a legacy link; `shareLink` sets `p` and `r` only when they apply

@@ -58,6 +58,7 @@ it('reads an unpadded base64url hash or path the same as the hex of the same sea
 		link: 'm8://shows/hessle-audio/123?t=90',
 		name: '>?>',
 		tune: true,
+		listen: { href: 'https://www.rinse.fm/shows/hessle-audio', label: 'rinse.fm' },
 	});
 });
 
@@ -111,4 +112,27 @@ it('names the show from n as written, and has no name without one or for a legac
 	expect(showName(hexHash('s=hessle-audio&e=123'))).toBeNull();
 	expect(showName(hexHash('shows/hessle-audio/123?n=x'))).toBeNull();
 	expect(showName('#zz')).toBeNull();
+});
+
+it("listens on the episode's page under its station's name, from p and r", () => {
+	expect(
+		readShare(hexHash('s=pariah&e=1&p=pariah-presents-voam-03-07-2025-2200&r=Kool+FM'))?.listen,
+	).toEqual({
+		href: 'https://www.rinse.fm/episodes/pariah-presents-voam-03-07-2025-2200',
+		label: 'Kool FM',
+	});
+});
+
+it("listens on the show's page without p, and calls it rinse.fm without r", () => {
+	expect(readShare(hexHash('s=chlo%C3%A9/%25&e=1'))?.listen).toEqual({
+		href: 'https://www.rinse.fm/shows/chlo%C3%A9%2F%25',
+		label: 'rinse.fm',
+	});
+	expect(readShare(hexHash('s=pariah&e=1&p=a/b&r=Kool+FM'))?.listen?.href).toBe(
+		'https://www.rinse.fm/episodes/a%2Fb',
+	);
+});
+
+it('has nothing to listen on for a legacy path', () => {
+	expect(readShare(hexHash('shows/hessle-audio/123'))?.listen).toBeNull();
 });
