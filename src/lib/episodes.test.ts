@@ -30,7 +30,7 @@ import {
 	weeksAgo,
 } from './episodes';
 
-const HEX_PATH = /^\/[0-9a-f]+$/u;
+const BASE64URL_PATH = /^\/[\w-]+$/u;
 
 function episode(id: string, date: string, show: string): Episode {
 	return {
@@ -70,7 +70,7 @@ it("the web page is the episode's page, or its show's page for an episode withou
 });
 
 // Decoded by the share page, then read back like share_link in lib.rs: the host, then the show slug and episode id as path segments
-it("a share link is an https link to the share page, whose hex path decodes to the episode's m8:// link", () => {
+it("a share link is an https link to the share page, whose base64url path decodes to the episode's m8:// link", () => {
 	const url = new URL(
 		shareLink(
 			{
@@ -83,7 +83,7 @@ it("a share link is an https link to the share page, whose hex path decodes to t
 
 	expect(url.origin).toBe('https://rinse-m8.idleberg.com');
 	expect(url.hash).toBe('');
-	expect(url.pathname).toMatch(HEX_PATH);
+	expect(url.pathname).toMatch(BASE64URL_PATH);
 	expect(readShare(url.pathname)).toEqual({
 		link: 'm8://shows/chlo%C3%A9%2F%25/a%20b%2Fc%25',
 		name: 'Tom & Jerry + <b> Chloé',
@@ -91,15 +91,13 @@ it("a share link is an https link to the share page, whose hex path decodes to t
 	});
 });
 
-it('a share link path is the hex of its show slug, episode id and show name as search params', () => {
+it('a share link path is the unpadded base64url of its show slug, episode id and show name as search params', () => {
 	const url = new URL(
 		shareLink({ ...episode('123', '2026-10-01', 'Hessle Audio'), showSlug: 'hessle-audio' }, []),
 	);
 
 	// s=hessle-audio&e=123&n=Hessle+Audio
-	expect(url.pathname).toBe(
-		'/733d686573736c652d617564696f26653d313233266e3d486573736c652b417564696f',
-	);
+	expect(url.pathname).toBe('/cz1oZXNzbGUtYXVkaW8mZT0xMjMmbj1IZXNzbGUrQXVkaW8');
 });
 
 it('a share link with seconds carries them as whole seconds in t', () => {

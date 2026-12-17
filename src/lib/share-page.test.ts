@@ -42,6 +42,38 @@ it('turns a search-param hash into the m8:// link of its show slug and episode i
 	expect(shareLink(hessle)).toBe('m8://shows/hessle-audio/123');
 });
 
+it('reads an unpadded base64url hash or path the same as the hex of the same search params', () => {
+	// Unpadded base64url of each text. Shared names never hold `>` or `?` unescaped, but here they make `-` and `_`.
+	const links = {
+		'cz1oZXNzbGUtYXVkaW8mZT0xMjMmbj0-Pz4mdD05MA': 's=hessle-audio&e=123&n=>?>&t=90',
+		cz1oZXNzbGUtYXVkaW8mZT0xMjMmbj0_Pj8mdD05MA: 's=hessle-audio&e=123&n=?>?&t=90',
+	};
+
+	for (const [base64url, text] of Object.entries(links)) {
+		expect(readShare(`#${base64url}`)).toEqual(readShare(hexHash(text)));
+		expect(readShare(`/${base64url}`)).toEqual(readShare(hexHash(text)));
+	}
+
+	expect(readShare('#cz1oZXNzbGUtYXVkaW8mZT0xMjMmbj0-Pz4mdD05MA')).toEqual({
+		link: 'm8://shows/hessle-audio/123?t=90',
+		name: '>?>',
+		tune: true,
+	});
+});
+
+it('has no link for a hash that is neither lowercase hex nor unpadded base64url', () => {
+	// `s=hessle-audio&e=123` padded, in base64 rather than base64url, cut to a length no base64 has, and with a stray `.`
+	for (const hash of [
+		'#cz1oZXNzbGUtYXVkaW8mZT0xMjM=',
+		'#cz1oZXNzbGUtYXVkaW8mZT0xMjMmbj0+Pz4mdD05MA',
+		'#cz1oZXNzbGUtYXVkaW8mZT0xMjMmbj0/Pj8mdD05MA',
+		'#cz1oZXNzbGUtYXVkaW8mZT0xMjMmbj0-Pz4mdD05M',
+		'#cz1oZXNzbGUtYXVkaW8mZT0xMjM.',
+	]) {
+		expect(shareLink(hash)).toBeNull();
+	}
+});
+
 it('reads a path link the same as a hash link, and has no link for the page’s own path', () => {
 	expect(shareLink(`/${hessle.slice(1)}`)).toBe('m8://shows/hessle-audio/123');
 

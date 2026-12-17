@@ -47,7 +47,7 @@ The earliest episode with a repeat's mp3 that isn't a rebroadcast. The share lin
 _Avoid_: First airing, source episode
 
 **Share link**:
-An `https://rinse-m8.idleberg.com/<hex>` link, copied with "Share with M8" in an episode's flyout. `<hex>` encodes search params: the show slug, episode id and show name, and optionally a time in seconds. The share page forwards them to `m8://shows/<showSlug>/<episodeId>`, which plays or queues the episode in Rinse M8, as the Play behaviour setting says. With a time, the link ends in `?t=<seconds>`, and Rinse M8 asks before playing the episode from that time. Chat apps preview the link with the show's name, which a Netlify Function puts in the page's tags. Older `https://idleberg.github.io/rinse-m8/#<hex>` links still open there, without the preview, and so do the oldest, whose `<hex>` encodes that path itself.
+An `https://rinse-m8.idleberg.com/<base64url>` link, copied with "Share with M8" in an episode's flyout. `<base64url>` encodes search params: the show slug, episode id and show name, and optionally a time in seconds. The share page forwards them to `m8://shows/<showSlug>/<episodeId>`, which plays or queues the episode in Rinse M8, as the Play behaviour setting says. With a time, the link ends in `?t=<seconds>`, and Rinse M8 asks before playing the episode from that time. Chat apps preview the link with the show's name, which a Netlify Function puts in the page's tags. Links copied before base64url encode the same params as `<hex>`, and still open with the preview. Older `https://idleberg.github.io/rinse-m8/#<hex>` links still open there, without the preview, and so do the oldest, whose `<hex>` encodes that path itself.
 _Avoid_: Deep link, app link, invite
 
 **Show record**:

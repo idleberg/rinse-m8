@@ -115,7 +115,7 @@
 		<script type="module">
 			import { readShare } from './decode.js';
 
-			// The hex is in the path on Netlify, and in the hash on GitHub Pages
+			// The encoded params are in the path on Netlify, and in the hash on GitHub Pages
 			const share = readShare(location.hash || location.pathname);
 
 			if (share) {

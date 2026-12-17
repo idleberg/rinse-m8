@@ -1,7 +1,7 @@
 /// <reference types="bun" />
 
 import { expect, test as it } from 'bun:test';
-import preview from '../../netlify/functions/preview';
+import preview, { config } from '../../netlify/functions/preview';
 
 const hex = (text: string) =>
 	Array.from(new TextEncoder().encode(text), (byte) => byte.toString(16).padStart(2, '0')).join('');
@@ -64,5 +64,35 @@ it('keeps the static tags for a legacy, undecodable or nameless link', async () 
 		expect(description).toBe(
 			'A desktop app for listening back to Rinse FM, Kool FM and the rest of the family.',
 		);
+	}
+});
+
+it('titles the preview of a base64url link the same as its hex link', async () => {
+	// Unpadded base64url of `s=hessle-audio&e=123&n=Hessle+Audio`
+	const { title } = await tags('/cz1oZXNzbGUtYXVkaW8mZT0xMjMmbj1IZXNzbGUrQXVkaW8');
+
+	expect(title).toBe('Hessle Audio | Rinse M8');
+});
+
+it('runs for a hex or base64url path, and leaves the page’s files and the page itself to be served as they are', () => {
+	const pattern = new URLPattern({ pathname: config.path });
+	const runs = (path: string) => pattern.test(`https://rinse-m8.idleberg.com${path}`);
+
+	for (const path of [
+		`/${hex('s=hessle-audio&e=123')}`,
+		'/cz1oZXNzbGUtYXVkaW8mZT0xMjMmbj1IZXNzbGUrQXVkaW8',
+		'/cz1oZXNzbGUtYXVkaW8mZT0xMjMmbj0-Pz4mdD05MA',
+		'/cz1oZXNzbGUtYXVkaW8mZT0xMjMmbj0_Pj8mdD05MA',
+	]) {
+		expect(runs(path)).toBe(true);
+	}
+
+	for (const path of [
+		'/',
+		'/decode.js',
+		'/favicon.png',
+		'/fonts/space-mono-latin-400-normal.woff2',
+	]) {
+		expect(runs(path)).toBe(false);
 	}
 });

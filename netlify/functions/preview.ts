@@ -49,5 +49,6 @@ export default (request: Request): Response => {
 	});
 };
 
-// A single path segment of lowercase hex. Static files such as decode.js keep priority.
-export const config = { path: '/:hex([0-9a-f]+)', preferStatic: true };
+// A single path segment of hex or base64url. Static files such as decode.js keep priority, and their dots and folders
+// don't match anyway.
+export const config = { path: '/:share([A-Za-z0-9_-]+)', preferStatic: true };

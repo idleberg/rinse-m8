@@ -1,23 +1,36 @@
 const HEX_BYTES = /^(?:[0-9a-f]{2})+$/u;
+const BASE64URL = /^[\w-]+$/u;
 const WHOLE_SECONDS = /^\d+$/u;
 
 /**
- * The text a share link's hash or path encodes as Base16. Decoded by hand, since `Uint8Array.fromHex` is too new for
- * some browsers.
+ * The text a share link's hash or path encodes, as Base16 or, in newer links, as unpadded base64url. Hex comes first:
+ * a newer link starts with `s=`, which encodes as `cz…`, so it never reads as hex. Decoded by hand and with `atob`,
+ * since `Uint8Array.fromHex` and `fromBase64` are too new for some browsers.
  * @param {string} hash `location.hash` with its `#`, or `location.pathname` with its `/`
- * @returns {string | null} null when empty, or when it isn't lowercase hex bytes
+ * @returns {string | null} null when empty, or when it's neither lowercase hex bytes nor unpadded base64url
  */
 function decode(hash) {
-	const hex = hash.slice(1);
+	const encoded = hash.slice(1);
+	let bytes;
 
-	if (!HEX_BYTES.test(hex)) {
+	if (HEX_BYTES.test(encoded)) {
+		bytes = new Uint8Array(encoded.length / 2);
+
+		for (let i = 0; i < bytes.length; i += 1) {
+			bytes[i] = Number.parseInt(encoded.slice(i * 2, i * 2 + 2), 16);
+		}
+	} else if (BASE64URL.test(encoded)) {
+		try {
+			bytes = Uint8Array.from(
+				atob(encoded.replaceAll('-', '+').replaceAll('_', '/')),
+				(character) => character.charCodeAt(0),
+			);
+		} catch {
+			// A length no base64 has
+			return null;
+		}
+	} else {
 		return null;
-	}
-
-	const bytes = new Uint8Array(hex.length / 2);
-
-	for (let i = 0; i < bytes.length; i += 1) {
-		bytes[i] = Number.parseInt(hex.slice(i * 2, i * 2 + 2), 16);
 	}
 
 	return new TextDecoder().decode(bytes);
