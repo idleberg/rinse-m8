@@ -67,22 +67,26 @@ it('keeps the static tags for a legacy, undecodable or nameless link', async () 
 	}
 });
 
-it('titles the preview of a base64url link the same as its hex link', async () => {
+it('titles the preview of a /v1/ base64url link the same as its hex link, and points it at the link', async () => {
 	// Unpadded base64url of `s=hessle-audio&e=123&n=Hessle+Audio`
-	const { title } = await tags('/cz1oZXNzbGUtYXVkaW8mZT0xMjMmbj1IZXNzbGUrQXVkaW8');
+	const path = '/v1/cz1oZXNzbGUtYXVkaW8mZT0xMjMmbj1IZXNzbGUrQXVkaW8';
+	const { title, url } = await tags(path);
 
 	expect(title).toBe('Hessle Audio | Rinse M8');
+	expect(url).toBe(`https://rinse-m8.idleberg.com${path}`);
 });
 
-it('runs for a hex or base64url path, and leaves the page’s files and the page itself to be served as they are', () => {
-	const pattern = new URLPattern({ pathname: config.path });
-	const runs = (path: string) => pattern.test(`https://rinse-m8.idleberg.com${path}`);
+it('runs for a hex or /v1/ base64url path, and leaves the page’s files, the page itself and unversioned or unknown base64url alone', () => {
+	const patterns = config.path.map((pathname) => new URLPattern({ pathname }));
+	const runs = (path: string) =>
+		patterns.some((pattern) => pattern.test(`https://rinse-m8.idleberg.com${path}`));
 
 	for (const path of [
 		`/${hex('s=hessle-audio&e=123')}`,
-		'/cz1oZXNzbGUtYXVkaW8mZT0xMjMmbj1IZXNzbGUrQXVkaW8',
-		'/cz1oZXNzbGUtYXVkaW8mZT0xMjMmbj0-Pz4mdD05MA',
-		'/cz1oZXNzbGUtYXVkaW8mZT0xMjMmbj0_Pj8mdD05MA',
+		`/${hex('shows/hessle-audio/123')}`,
+		'/v1/cz1oZXNzbGUtYXVkaW8mZT0xMjMmbj1IZXNzbGUrQXVkaW8',
+		'/v1/cz1oZXNzbGUtYXVkaW8mZT0xMjMmbj0-Pz4mdD05MA',
+		'/v1/cz1oZXNzbGUtYXVkaW8mZT0xMjMmbj0_Pj8mdD05MA',
 	]) {
 		expect(runs(path)).toBe(true);
 	}
@@ -92,6 +96,9 @@ it('runs for a hex or base64url path, and leaves the page’s files and the page
 		'/decode.js',
 		'/favicon.png',
 		'/fonts/space-mono-latin-400-normal.woff2',
+		'/cz1oZXNzbGUtYXVkaW8mZT0xMjMmbj1IZXNzbGUrQXVkaW8',
+		'/v2/cz1oZXNzbGUtYXVkaW8mZT0xMjMmbj1IZXNzbGUrQXVkaW8',
+		'/v1/',
 	]) {
 		expect(runs(path)).toBe(false);
 	}

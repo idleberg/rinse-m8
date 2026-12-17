@@ -3,23 +3,22 @@ const BASE64URL = /^[\w-]+$/u;
 const WHOLE_SECONDS = /^\d+$/u;
 
 /**
- * The text a share link's hash or path encodes, as Base16 or, in newer links, as unpadded base64url. Hex comes first:
- * a newer link starts with `s=`, which encodes as `cz…`, so it never reads as hex. Decoded by hand and with `atob`,
- * since `Uint8Array.fromHex` and `fromBase64` are too new for some browsers.
+ * The text a share link's hash or path encodes: unpadded base64url after `/v1/`, or Base16 without a version, as every
+ * link shared before `/v1/` has it. Decoded by hand and with `atob`, since `Uint8Array.fromHex` and `fromBase64` are too
+ * new for some browsers.
  * @param {string} hash `location.hash` with its `#`, or `location.pathname` with its `/`
- * @returns {string | null} null when empty, or when it's neither lowercase hex bytes nor unpadded base64url
+ * @returns {string | null} null when empty, or when it's neither `/v1/` and unpadded base64url nor lowercase hex bytes
  */
 function decode(hash) {
-	const encoded = hash.slice(1);
 	let bytes;
 
-	if (HEX_BYTES.test(encoded)) {
-		bytes = new Uint8Array(encoded.length / 2);
+	if (hash.startsWith('/v1/')) {
+		const encoded = hash.slice('/v1/'.length);
 
-		for (let i = 0; i < bytes.length; i += 1) {
-			bytes[i] = Number.parseInt(encoded.slice(i * 2, i * 2 + 2), 16);
+		if (!BASE64URL.test(encoded)) {
+			return null;
 		}
-	} else if (BASE64URL.test(encoded)) {
+
 		try {
 			bytes = Uint8Array.from(
 				atob(encoded.replaceAll('-', '+').replaceAll('_', '/')),
@@ -30,14 +29,24 @@ function decode(hash) {
 			return null;
 		}
 	} else {
-		return null;
+		const encoded = hash.slice(1);
+
+		if (!HEX_BYTES.test(encoded)) {
+			return null;
+		}
+
+		bytes = new Uint8Array(encoded.length / 2);
+
+		for (let i = 0; i < bytes.length; i += 1) {
+			bytes[i] = Number.parseInt(encoded.slice(i * 2, i * 2 + 2), 16);
+		}
 	}
 
 	return new TextDecoder().decode(bytes);
 }
 
 /**
- * What a share link's hex stands for, from its hash or path. Hex decoding to `shows/…` is a legacy path, forwarded as
+ * What a share link stands for, from its hash or path. Text decoding to `shows/…` is a legacy path, forwarded as
  * it is. Anything else is search params: `s` and `e` name the show slug and episode id, `n` the show's name, `p` the
  * episode's slug on rinse.fm, `r` its station, and a whole-seconds `t` is kept.
  * @param {string} hash `location.hash` with its `#`, or `location.pathname` with its `/`

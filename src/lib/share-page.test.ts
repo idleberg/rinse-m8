@@ -42,7 +42,7 @@ it('turns a search-param hash into the m8:// link of its show slug and episode i
 	expect(shareLink(hessle)).toBe('m8://shows/hessle-audio/123');
 });
 
-it('reads an unpadded base64url hash or path the same as the hex of the same search params', () => {
+it('reads an unpadded base64url path after /v1/ the same as the hex of the same search params', () => {
 	// Unpadded base64url of each text. Shared names never hold `>` or `?` unescaped, but here they make `-` and `_`.
 	const links = {
 		'cz1oZXNzbGUtYXVkaW8mZT0xMjMmbj0-Pz4mdD05MA': 's=hessle-audio&e=123&n=>?>&t=90',
@@ -50,11 +50,10 @@ it('reads an unpadded base64url hash or path the same as the hex of the same sea
 	};
 
 	for (const [base64url, text] of Object.entries(links)) {
-		expect(readShare(`#${base64url}`)).toEqual(readShare(hexHash(text)));
-		expect(readShare(`/${base64url}`)).toEqual(readShare(hexHash(text)));
+		expect(readShare(`/v1/${base64url}`)).toEqual(readShare(hexHash(text)));
 	}
 
-	expect(readShare('#cz1oZXNzbGUtYXVkaW8mZT0xMjMmbj0-Pz4mdD05MA')).toEqual({
+	expect(readShare('/v1/cz1oZXNzbGUtYXVkaW8mZT0xMjMmbj0-Pz4mdD05MA')).toEqual({
 		link: 'm8://shows/hessle-audio/123?t=90',
 		name: '>?>',
 		tune: true,
@@ -62,16 +61,33 @@ it('reads an unpadded base64url hash or path the same as the hex of the same sea
 	});
 });
 
-it('has no link for a hash that is neither lowercase hex nor unpadded base64url', () => {
-	// `s=hessle-audio&e=123` padded, in base64 rather than base64url, cut to a length no base64 has, and with a stray `.`
+it('has no link for base64url without /v1/, in a hash, or after an unknown version', () => {
+	const base64url = 'cz1oZXNzbGUtYXVkaW8mZT0xMjMmbj0-Pz4mdD05MA';
+
 	for (const hash of [
-		'#cz1oZXNzbGUtYXVkaW8mZT0xMjM=',
-		'#cz1oZXNzbGUtYXVkaW8mZT0xMjMmbj0+Pz4mdD05MA',
-		'#cz1oZXNzbGUtYXVkaW8mZT0xMjMmbj0/Pj8mdD05MA',
-		'#cz1oZXNzbGUtYXVkaW8mZT0xMjMmbj0-Pz4mdD05M',
-		'#cz1oZXNzbGUtYXVkaW8mZT0xMjM.',
+		`/${base64url}`,
+		`#${base64url}`,
+		`#v1/${base64url}`,
+		`/v2/${base64url}`,
+		`/v1/${base64url}/`,
 	]) {
-		expect(shareLink(hash)).toBeNull();
+		expect(readShare(hash)).toBeNull();
+	}
+});
+
+it('has no link for /v1/ followed by anything but unpadded base64url', () => {
+	// `s=hessle-audio&e=123` padded, in base64 rather than base64url, cut to a length no base64 has, with a stray `.`,
+	// and as hex
+	for (const path of [
+		'/v1/cz1oZXNzbGUtYXVkaW8mZT0xMjM=',
+		'/v1/cz1oZXNzbGUtYXVkaW8mZT0xMjMmbj0+Pz4mdD05MA',
+		'/v1/cz1oZXNzbGUtYXVkaW8mZT0xMjMmbj0/Pj8mdD05MA',
+		'/v1/cz1oZXNzbGUtYXVkaW8mZT0xMjMmbj0-Pz4mdD05M',
+		'/v1/cz1oZXNzbGUtYXVkaW8mZT0xMjM.',
+		`/v1/${hessle.slice(1)}`,
+		'/v1/',
+	]) {
+		expect(shareLink(path)).toBeNull();
 	}
 });
 
