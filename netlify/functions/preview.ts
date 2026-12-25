@@ -52,6 +52,6 @@ export default (request: Request): Response => {
 // A hex path, as links shared before /v1/ have it, or base64url after /v1/. Static files such as decode.js keep priority,
 // and their dots and folders don't match anyway.
 export const config = {
-	path: ['/:share([0-9a-f]+)', '/v1/:share([A-Za-z0-9_-]+)'],
+	path: ['/:share([0-9a-f]+)', '/v1/:share([A-Za-z0-9_\\-]+)'],
 	preferStatic: true,
 };
