@@ -76,6 +76,15 @@ it('titles the preview of a /v1/ base64url link the same as its hex link, and po
 	expect(url).toBe(`https://rinse-m8.idleberg.com${path}`);
 });
 
+it('has the page load its files from the root, not from the /v1/ folder of the link', async () => {
+	const path = '/v1/cz1oZXNzbGUtYXVkaW8mZT0xMjMmbj1IZXNzbGUrQXVkaW8';
+	const url = `https://rinse-m8.idleberg.com${path}`;
+	const html = await preview(new Request(url)).text();
+	const base = html.match(/<base href="([^"]*)"/u)?.[1] ?? '';
+
+	expect(new URL('./decode.js', new URL(base, url)).pathname).toBe('/decode.js');
+});
+
 it('runs for a hex or /v1/ base64url path, and leaves the page’s files, the page itself and unversioned or unknown base64url alone', () => {
 	const patterns = config.path.map((pathname) => new URLPattern({ pathname }));
 	const runs = (path: string) =>
